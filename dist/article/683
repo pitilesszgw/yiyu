@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN" x-data="appData()">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title x-text="t[lang].title">文章详情 - 以渔数媒</title>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="以渔官网">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="icon" href="/static/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/static/images/logo.png">
+    <link rel="apple-touch-icon" href="/static/images/logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        [x-cloak] { display: none !important; }
+        .prose img {
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-top: 2rem;
+            margin-bottom: 2rem;
+        }
+        .prose h2 {
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 1.5rem;
+            margin-top: 2.5rem;
+            margin-bottom: 1rem;
+        }
+        .prose p {
+            color: #475569;
+            line-height: 1.8;
+            margin-bottom: 1.25rem;
+            font-size: 1.125rem;
+        }
+        .prose blockquote {
+            border-left: 4px solid #3b82f6;
+            padding-left: 1rem;
+            color: #334155;
+            font-style: italic;
+            background: #eff6ff;
+            padding: 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            margin: 2rem 0;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #3B82F6 0%, #9333EA 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-white">
+
+    <!-- Navbar -->
+    <nav class="fixed w-full z-50 transition-all duration-300 bg-white/90 backdrop-blur-md border-b border-slate-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-20 items-center">
+                <a href="/" class="flex-shrink-0 flex items-center gap-3 group">
+                    <img src="/static/images/logo.png" alt="Logo" class="w-10 h-10 rounded-lg object-cover shadow-sm group-hover:shadow-md transition-shadow duration-300" onerror="this.src='https://ui-avatars.com/api/?name=YY&background=0D8ABC&color=fff'">
+                    <span class="font-extrabold text-2xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-violet-600 drop-shadow-sm">以渔数媒</span>
+                </a>
+                
+                <div class="hidden md:flex space-x-8 items-center">
+                    <a href="/" class="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors" x-text="t[lang].nav.home">首页</a>
+                    <a href="/product-intro" class="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors" x-text="t[lang].nav.product">产品介绍</a>
+                    <a href="/articles" class="text-sm font-medium text-blue-600 transition-colors" x-text="t[lang].nav.articles">行业动态</a>
+                                        <a href="/tools" class="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors" x-text="t[lang].nav.tools">实用工具</a>
+<a href="/pricing" class="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors" x-text="t[lang].nav.pricing">产品定价</a>
+                    
+                    <button @click="toggleLang()" class="flex items-center space-x-1 px-3 py-1.5 rounded-md border border-slate-200 hover:border-blue-400 hover:bg-slate-50 transition-all">
+                        <i class="fas fa-globe text-slate-500 text-xs"></i>
+                        <span class="text-xs font-bold text-slate-600" x-text="lang === 'zh' ? 'EN' : '中'"></span>
+                    </button>
+                    
+                    <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                        <a href="/contact" class="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-all shadow-md shadow-blue-500/20" x-text="t[lang].nav.contact">联系我们</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Article Content -->
+    <main class="pt-32 pb-24">
+        <!-- Back Button & Breadcrumb -->
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
+            <a href="/articles" class="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600 transition-colors group">
+                <div class="w-8 h-8 rounded-full border border-slate-200 flex items-center justify-center group-hover:border-blue-500 group-hover:bg-blue-50 transition-all">
+                    <i class="fas fa-arrow-left text-xs group-hover:-translate-x-0.5 transition-transform"></i>
+                </div>
+                <span x-text="t[lang].back">返回动态列表</span>
+            </a>
+        </div>
+
+        <article class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Article Header -->
+            <header class="mb-10 text-center">
+                <div class="mb-6">
+                    <span class="px-3 py-1 bg-blue-50 text-blue-600 text-xs font-bold rounded-lg uppercase tracking-wider">
+                        <span x-show="lang === 'zh'">
+                            行业洞察
+                            
+                        </span>
+                        <span x-show="lang === 'en'" x-cloak>
+                            Insights
+                            
+                        </span>
+                    </span>
+                </div>
+                <h1 class="text-3xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 leading-tight mb-8">
+                    <span x-show="lang === 'zh'">周报观察｜TikTok Shop 新品冷启动，别只押一条“爆款素材”</span>
+                    <span x-show="lang === 'en'" x-cloak>Weekly Watch: Building a Creative Pool for TikTok Shop Product Launches</span>
+                </h1>
+                
+                <!-- Author Meta -->
+                <div class="flex items-center justify-center gap-6 text-sm text-slate-500 border-t border-b border-slate-100 py-4">
+                    <div class="flex items-center gap-2">
+                        <i class="far fa-calendar-alt"></i>
+                        <span>2026-11-29</span>
+                    </div>
+                    <div class="h-8 w-px bg-slate-200"></div>
+                    <div class="flex items-center gap-2">
+                        <i class="far fa-eye"></i>
+                        <span><span id="article-view-count" data-article-id="683" data-base-views="30">30</span> <span x-text="t[lang].reads">阅读</span></span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Featured Image -->
+            <div class="rounded-2xl overflow-hidden mb-12 shadow-2xl shadow-slate-200/50">
+                <img src="https://picsum.photos/seed/yiyu9282/800/500" alt="Featured Image" class="w-full h-[400px] object-cover">
+            </div>
+
+            <!-- Rich Text Body -->
+            <div class="prose max-w-none" x-show="lang === 'zh'">
+                <h2>本周变化：冷启动进入“素材供给竞争”</h2>
+<p>本周值得关注的趋势，是 TikTok Shop 新品推广正在从“找到一条爆款”转向“持续生产可测试素材”。新品上线后，短视频挂车、达人内容、直播切片与商品卡流量需要不同入口配合。若素材池只有几条相似视频，即使其中一条跑赢，也很难判断问题来自产品卖点、开头钩子还是人群匹配。</p>
+<p>更实际的影响是，运营团队需要提前区分三类素材：负责拉新的宽泛场景素材、承接购买意图的卖点素材，以及用于验证异议的功能或价格素材。三者不是同一条视频的简单变体，而是承担不同漏斗任务的广告单元。</p>
+<h3>建议先建立素材任务表</h3>
+<p>每条素材上线前，应写清楚目标受众、使用场景、核心卖点、首屏动作和验证问题。例如，一款收纳工具可分别测试“桌面混乱”“开箱演示”“容量对比”和“评论区问题回复”。没有明确任务的素材，很容易重复消耗预算，也无法沉淀有效结论。</p>
+<h2>素材池怎么搭：从六条视频扩展成可复用组合</h2>
+<p>新品冷启动可先准备一个“小而全”的素材池，而不是追求数量。建议从以下六类切入：</p>
+<ol>
+<li><strong>痛点开场</strong>：直接呈现使用前后的变化。</li>
+<li><strong>产品演示</strong>：突出实际操作步骤，降低理解成本。</li>
+<li><strong>场景种草</strong>：展示产品在真实生活环境中的用途。</li>
+<li><strong>达人视角</strong>：采用第一人称体验，减少硬广告感。</li>
+<li><strong>对比与异议回应</strong>：回答尺寸、兼容性、效果或价格问题。</li>
+<li><strong>直播与评论切片</strong>：把用户高频疑问转化为短视频素材。</li>
+</ol>
+<p>实拍素材与素材模板可以组合使用，但不要批量套用同一段文案。例如，同一个产品卖点可以分别制作“问题钩子”“结果先行”和“用户自述”三种开头，再替换不同场景、字幕和行动引导。测试时一次只改变一个关键变量，才能知道具体是哪个因素影响了点击、停留和转化。</p>
+<h3>一个可执行的周度节奏</h3>
+<ul>
+<li>周一：整理竞品评论、客服问题和直播高频问答，形成素材选题库。</li>
+<li>周二：完成首批脚本与样品拍摄，优先补足真实使用画面。</li>
+<li>周三：小预算上线不同钩子与卖点，记录完播、点击和商品访问等指标。</li>
+<li>周四：保留有效表达，淘汰重复或明显无响应的版本。</li>
+<li>周五：把表现较好的内容扩展成新场景、新开头或达人版本。</li>
+<li>周末：复盘素材表现，并同步检查消耗、充值余额与订单数据。</li>
+</ul>
+<p>这是一套内部测试框架，不是固定平台规则。预算应优先流向已经出现有效信号的素材，同时保留小规模探索预算，避免过早把素材池收缩成一种风格。</p>
+<h2>起量之后，账户和财务不能掉队</h2>
+<p>素材跑出信号后，最常见的问题不是创意不足，而是账户操作混乱。多个店铺、员工账号和达人合作内容应采用统一命名规则，例如“产品—卖点—钩子—日期”，便于追踪素材、账户与订单。若团队使用多个广告账户，还应明确账户归属、授权范围和操作人员，减少误投与违规风险。</p>
+<p>充值环节建议设置余额预警和日消耗上限，区分“日常投放账户”“测试账户”和“达人合作账户”。对账时不要只看平台账单，还要把广告消耗、商品订单、退款、达人费用和充值记录放在一起核对。某工具类 App 团队曾出现素材表现正常、但充值到账时间与消耗记录错位的情况，最终导致预算判断失真。提前建立每日余额检查与周度费用对账表，可以避免临时停投或无预算追单。</p>
+<h2>本周编辑建议</h2>
+<p>新品冷启动的核心，不是复制上一条爆款，而是建立可持续生产的“素材—测试—复用”循环。运营团队应先定义每条素材的任务，再用小范围测试验证表达；一旦出现有效信号，就快速扩展版本，而不是让单条素材承担全部压力。</p>
+<p>同时，把充值、余额预警、账户权限和退款对账纳入同一张运营表。创意负责获得注意力，账户与财务执行决定这次注意力能否稳定转化为订单。</p>
+            </div>
+            <div class="prose max-w-none" x-show="lang === 'en'" x-cloak>
+                <h2>This Week’s Change: Creative Supply Is Becoming the Competitive Edge</h2>
+<p>This week’s observation is that TikTok Shop product launches are shifting from “finding one viral video” toward “producing a steady stream of testable creative.” After a new product goes live, shoppable videos, creator content, livestream clips, and product-page traffic require different entry points. If the creative pool contains only several similar videos, even a winning clip makes it difficult to determine whether growth comes from the product benefit, the opening hook, or audience fit.</p>
+<p>The practical implication is that teams should separate creative into three roles: broad awareness videos for discovery, benefit-led ads for purchase intent, and objection-handling assets that explain features, compatibility, or pricing. These are not simple variations of one another. Each should perform a specific task within the customer journey.</p>
+<h3>Assign a Clear Job to Every Asset</h3>
+<p>Before production, document the target audience, usage scenario, key benefit, opening action, and the question the creative should validate. For example, a storage product might be tested through “messy desk” hooks, unboxing demonstrations, capacity comparisons, and responses to customer questions. Without a defined objective, teams risk duplicating spend while failing to learn which message works.</p>
+<h2>Building the Pool: Expand Six Videos into Reusable Variations</h2>
+<p>Instead of chasing volume, start with a compact but balanced creative pool covering six formats:</p>
+<ol>
+<li><strong>Pain-point hooks:</strong> Show the before-and-after result immediately.</li>
+<li><strong>Product demonstrations:</strong> Explain real operating steps and reduce uncertainty.</li>
+<li><strong>Lifestyle use cases:</strong> Show the product in a credible everyday setting.</li>
+<li><strong>Creator perspectives:</strong> Use first-person experience to make the content feel less like a conventional ad.</li>
+<li><strong>Comparisons and objection responses:</strong> Address size, compatibility, results, or price concerns.</li>
+<li><strong>Livestream and comment clips:</strong> Turn frequently asked questions into short-form content.</li>
+</ol>
+<p>Original footage and creative templates can work together, but teams should avoid resizing the same script across multiple posts. A single product benefit can be presented through a problem-led opening, a result-first opening, or a customer testimonial, then paired with different scenes, captions, and calls to action. During testing, change only one major variable at a time so the team can identify what actually influenced watch time, clicks, and conversions.</p>
+<h3>A Practical Weekly Rhythm</h3>
+<ul>
+<li><strong>Monday:</strong> Review competitor comments, customer-service questions, and livestream FAQs to build a topic bank.</li>
+<li><strong>Tuesday:</strong> Produce the first scripts and shoot priority demonstrations with the real product.</li>
+<li><strong>Wednesday:</strong> Test different hooks and benefits at a limited budget, recording completion, click-through, and product-view signals.</li>
+<li><strong>Thursday:</strong> Retain effective expressions and remove repetitive or clearly unresponsive versions.</li>
+<li><strong>Friday:</strong> Expand winning content into new scenes, openings, or creator variations.</li>
+<li><strong>Weekend:</strong> Review creative performance while checking spending, funding balances, and order records.</li>
+</ul>
+<p>This is an internal testing framework, not a fixed platform rule. Budget should move toward assets that have already produced meaningful signals, while a smaller exploration budget remains in place. Creative testing should not collapse into one style too early.</p>
+<h2>Account and Finance Operations Must Keep Pace</h2>
+<p>Once creative starts scaling, account management often becomes the weakest link. Multiple stores, employee accounts, and creator campaigns should follow a consistent naming structure, such as “product—benefit—hook—date,” so creative, accounts, and orders remain traceable. With multiple ad accounts, teams should also clarify ownership, permissions, and responsible operators to reduce accidental spending or policy risk.</p>
+<p>Set balance alerts and daily spending limits, and distinguish daily ad accounts, testing accounts, and creator collaborations. Reconciliation should go beyond the platform report by comparing ad spend, product orders, refunds, creator fees, and top-up records. One utility-app team experienced a timing mismatch between a funding credit, recorded consumption, and internal budget assumptions, which distorted its spending decisions. A daily balance check and a weekly cost-reconciliation sheet can prevent emergency pauses and avoidable budget chasing.</p>
+<h2>Editorial Recommendation</h2>
+<p>The purpose of a cold start is not to reproduce yesterday’s viral video. It is to build a repeatable loop of production, testing, and reuse. Define the role of each asset, validate messages with controlled tests, and rapidly expand the versions that earn a response.</p>
+<p>At the same time, incorporate funding, balance alerts, account permissions, and refund reconciliation into the same operational workflow. Creative earns attention; disciplined account and financial operations determine whether that attention can become stable revenue.</p>
+            </div>
+
+            <!-- Social Share (Mock) -->
+            <div class="mt-12 pt-8 border-t border-slate-100 flex items-center justify-between">
+                <div class="text-sm font-medium text-slate-500" x-text="t[lang].share">分享这篇文章：</div>
+                <div class="flex gap-3">
+                    <button class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-[#1DA1F2] hover:text-white transition-colors">
+                        <i class="fab fa-twitter"></i>
+                    </button>
+                    <button class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-[#0077B5] hover:text-white transition-colors">
+                        <i class="fab fa-linkedin-in"></i>
+                    </button>
+                    <button class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-[#00B489] hover:text-white transition-colors">
+                        <i class="fas fa-link"></i>
+                    </button>
+                </div>
+            </div>
+        </article>
+    </main>
+
+    <footer class="bg-slate-950 text-white border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
+            <div>
+                <p class="text-lg font-bold">BRAVOTREE TECHNOLOGY LIMITED</p>
+                <p class="mt-1 text-sm text-slate-400">奇樹科技有限公司</p>
+                <p class="mt-4 max-w-3xl text-sm leading-6 text-slate-400">
+                    以渔数媒（Yiyu Digital）由 BRAVOTREE TECHNOLOGY LIMITED 运营。香港公司编号：2972992。
+                    yiyufish.com 为本公司官方网站。
+                </p>
+                <p class="mt-2 text-sm leading-6 text-slate-500">
+                    Yiyu Digital is operated by BRAVOTREE TECHNOLOGY LIMITED, a company incorporated in Hong Kong. Company No. 2972992.
+                </p>
+            </div>
+            <div class="lg:text-right">
+                <a href="mailto:admin@yiyufish.com" class="inline-flex min-h-11 items-center rounded text-sm font-semibold text-blue-400 hover:text-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-slate-950">
+                    admin@yiyufish.com
+                </a>
+                <nav class="mt-3 flex flex-wrap gap-x-5 gap-y-3 text-sm text-slate-400 lg:justify-end" aria-label="公司与法律信息">
+                    <a href="/about" class="hover:text-white">关于我们</a>
+                    <a href="/contact" class="hover:text-white">联系我们</a>
+                    <a href="/privacy" class="hover:text-white">隐私政策</a>
+                    <a href="/terms" class="hover:text-white">服务条款</a>
+                </nav>
+            </div>
+        </div>
+        <div class="mt-8 border-t border-slate-800 pt-6 text-xs text-slate-500">
+            &copy; 2026 BRAVOTREE TECHNOLOGY LIMITED. All rights reserved.
+        </div>
+    </div>
+</footer>
+</body>
+<script>
+    const translations = {
+        zh: {
+            title: "文章详情 - 以渔数媒",
+            nav: {
+                home: "首页",
+                product: "产品介绍",
+                tools: "实用工具",
+                    pricing: "产品定价",
+                articles: "行业动态",
+                contact: "联系我们"
+            },
+            back: "返回动态列表",
+            share: "分享这篇文章：",
+            reads: "阅读"
+        },
+        en: {
+            title: "Article Detail - Yiyu Digital",
+            nav: {
+                home: "Home",
+                product: "Product Intro",
+                tools: "Tools",
+                    pricing: "Pricing",
+                articles: "Insights",
+                contact: "Contact Us"
+            },
+            back: "Back to Insights",
+            share: "Share this article:",
+            reads: "Reads"
+        }
+    };
+
+    function appData() {
+        return {
+            lang: localStorage.getItem('yiyu_lang') || 'zh',
+            t: translations,
+            toggleLang() {
+                this.lang = this.lang === 'zh' ? 'en' : 'zh';
+                localStorage.setItem('yiyu_lang', this.lang);
+            }
+        }
+    }
+
+    async function incrementArticleView() {
+        const counter = document.getElementById('article-view-count');
+        if (!counter) return;
+
+        const articleId = counter.dataset.articleId;
+        const baseViews = Number.parseInt(counter.dataset.baseViews || counter.textContent, 10) || 0;
+        if (!articleId) return;
+
+        try {
+            const response = await fetch(`/api/article-view/${encodeURIComponent(articleId)}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ baseViews }),
+                cache: 'no-store'
+            });
+            if (!response.ok) return;
+            const payload = await response.json();
+            const views = Number.parseInt(payload.views, 10);
+            if (Number.isInteger(views) && views > baseViews) {
+                counter.textContent = views.toLocaleString();
+            }
+        } catch (error) {
+            console.debug('Article view increment skipped:', error);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', incrementArticleView);
+</script>
+</html>
