@@ -1,0 +1,56 @@
+{% from 'home/_brand_icons.html' import brand_icon %}
+{# Source artwork, in display order. Meta and TikTok share the site SVG sprite.
+   https://www.huntmobi.com/images/external/f0e67b_21a6fd2971df41f7ad57e0dabc88f150.png
+   https://bluevs-static-global.bluemediacdn.com/bv_portal/Logo/bluevision-white.png
+   https://www.bluemediagroup.cn/img/BlueMedia-logo.svg
+   https://www.pandamobo.com/img/index/logo_white.png
+   https://www.tec-do.com/templates/image/base/logo-3-wc.png
+   https://www.gimc-hk.com/wp-content/uploads/2026/04/GIMC省广集团logo.webp
+   https://www.eclicktech.com.cn/static/style/pc/2022/eimages/foot_logo.png
+   https://www.cmcm.com/includes/assets/8419a16b5821b874d5e915c1cb9124b9.png
+   https://cdn.yinolink.com/yinolink-logo.png
+#}
+{% set providers = [
+    'huntmobi.png', 'bluevision.png', 'bluemedia.svg', 'pandamobo.png', 'meta',
+    'tecdo.png', 'gimc.webp', 'eclicktech.png', 'cheetah.png', 'yinolink.png', 'tiktok'
+] %}
+{% set upper_count = providers|length // 2 %}
+<section id="platforms" class="integrations" aria-labelledby="integrations-title">
+    <div class="wrap">
+        <h2 id="integrations-title">{{ tr('apiTitle') }}</h2>
+        <p>{{ tr('apiBody') }}</p>
+        <div class="api-network" x-api-network x-inview>
+            <svg class="api-lines" aria-hidden="true" width="100%" height="100%" fill="none">
+                {% for provider in providers %}
+                <g style="--phase: -{{ (loop.index0 * 7 % 13) * 0.31 }}s">
+                    <path id="api-line-{{ loop.index }}" pathLength="100"/>
+                    <use class="api-current" href="#api-line-{{ loop.index }}"/>
+                    <use class="api-light" href="#api-line-{{ loop.index }}"/>
+                </g>
+                {% endfor %}
+            </svg>
+            <div class="api-center">
+                <img src="{{ wordmark }}" width="234" height="60" alt="{{ brand.zh }}" :alt="t[lang].brand">
+            </div>
+            <ul class="api-logos">
+                {% for provider in providers %}
+                {% set upper = loop.index0 < upper_count %}
+                <li data-provider="{{ provider.split('.')[0] }}" class="{{ 'upper' if upper else 'lower' }}"
+                    data-slot="{{ loop.index0 if upper else loop.index0 - upper_count }}">
+                    <button class="api-source" type="button" aria-pressed="false">
+                        <span class="api-mark" aria-hidden="true">
+                            {% if provider in ('meta', 'tiktok') %}
+                            {{ brand_icon(provider) }}
+                            {% else %}
+                            <img src="{{ url_for('static', filename='home/brands/api/' ~ provider) }}"
+                                 loading="lazy" decoding="async" alt="">
+                            {% endif %}
+                        </span>
+                        <span class="api-label" x-text="t[lang].apiNames[{{ loop.index0 }}]">{{ translations.zh.apiNames[loop.index0] }}</span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</section>

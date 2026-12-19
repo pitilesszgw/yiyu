@@ -1,0 +1,54 @@
+{% from 'home/_art.html' import artwork %}
+{% set copy = {
+    'zh': {
+        'title': '行业前沿资讯与', 'highlight': '深度洞察',
+        'subtitle': '获取最新的全球广告开户政策、流量变现玩法以及以渔平台的最新功能发布。',
+        'categories': {'all': '全部', 'news': '官方公告', 'insight': '行业洞察', 'guide': '投放指南', 'update': '产品更新', 'other': '资讯'},
+        'filter': '文章分类', 'reads': '阅读', 'more': '阅读全文', 'returnList': '返回动态列表',
+        'empty': '暂无文章', 'share': '分享这篇文章', 'link': '复制链接', 'copied': '已复制', 'copyFailed': '请复制地址栏中的链接'
+    },
+    'en': {
+        'title': 'Industry News & ', 'highlight': 'Deep Insights',
+        'subtitle': 'Get the latest global ad account policies, traffic monetization strategies, and ' ~ brand.en ~ ' platform updates.',
+        'categories': {'all': 'All', 'news': 'Official News', 'insight': 'Insights', 'guide': 'Ad Guide', 'update': 'Updates', 'other': 'News'},
+        'filter': 'Article categories', 'reads': 'Reads', 'more': 'Read more', 'returnList': 'Back to Insights',
+        'empty': 'No articles yet', 'share': 'Share this article', 'link': 'Copy link', 'copied': 'Copied', 'copyFailed': 'Copy the link from the address bar'
+    }
+} %}
+
+{% macro category(key) -%}
+{% set id = key if key in copy.zh.categories else 'other' -%}
+<span x-text="t[lang].page.categories.{{ id }}">{{ copy.zh.categories[id] }}</span>
+{%- endmacro %}
+
+{% macro text(article, field) -%}
+<span x-show="lang === 'zh'">{{ article[field] }}</span>
+<span x-show="lang === 'en'" x-cloak>{{ (article[field ~ '_en'] or article[field]) | english_brand }}</span>
+{%- endmacro %}
+
+{% macro cover(article) -%}
+{% set placeholders = ['target', 'copy', 'world', 'chart', 'accounts', 'video'] %}
+<div class="article-image">
+    {# Seeded Picsum URLs are placeholder data. Keep editorial images when supplied. #}
+    {% if article.image and 'picsum.photos/seed/' not in article.image %}
+    <img src="{{ article.image }}" width="800" height="500" alt="" loading="lazy" decoding="async"
+         onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+    <div hidden>{{ artwork('world') }}</div>
+    {% else %}
+    {{ artwork(placeholders[article.id|int % (placeholders|length)]) }}
+    {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro meta(article, detail=false) -%}
+<div class="article-meta">
+    <time>{{ article.date }}</time>
+    <span>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span {% if detail %}id{% else %}class{% endif %}="article-view-count" data-article-id="{{ article.id }}" data-base-views="{{ article.views }}">{{ article.views }}</span>
+        <span x-text="t[lang].page.reads">{{ copy.zh.reads }}</span>
+    </span>
+</div>
+{%- endmacro %}

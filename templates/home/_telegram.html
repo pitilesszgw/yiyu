@@ -1,0 +1,77 @@
+{% from 'home/_brand_icons.html' import brand_icon %}
+{% macro telegram_text(key) -%}
+<span x-text="t[lang].telegramDemo.{{ key }}">{{ translations.zh.telegramDemo[key] }}</span>
+{%- endmacro %}
+
+<section id="telegram" class="telegram-demo" aria-labelledby="telegram-title" x-data="telegramAssistant">
+    <div class="wrap">
+        <div class="telegram-copy">
+            <h2 id="telegram-title">{{ telegram_text('title') }}<br>{{ telegram_text('line') }}</h2>
+            <p class="assistant-intro">{{ telegram_text('intro') }}</p>
+            <p class="telegram-help" id="telegram-pick">{{ telegram_text('pick') }}</p>
+            <div role="group" class="telegram-menu" aria-labelledby="telegram-pick">
+                {% for item in translations.zh.telegramDemo.actions %}
+                <button type="button" :aria-pressed="command === {{ loop.index0 }}" @click="command = {{ loop.index0 }}"
+                        aria-controls="telegram-thread" x-text="t[lang].telegramDemo.actions[{{ loop.index0 }}]">{{ item }}</button>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="telegram-room" x-ref="chat" :class="{'is-visible': visible}">
+            <div class="telegram-header">
+                <svg viewBox="0 0 32 32" aria-hidden="true">
+                    <circle cx="16" cy="16" r="16" fill="#239de0"/>
+                    <path d="M5.8 15.6 24 8.4c1.1-.4 1.6 0 1.4 1.4l-3 14.1c-.2.9-.8 1.2-1.7.6l-6.3-4.7c-.6-.4-.5-.9-.1-1.3l7.1-6.4c.5-.5.2-.7-.3-.4l-9.7 6.1c-.5.3-1 .4-1.6.2l-4-1.3c-.9-.3-.8-.8 0-1.1Z" fill="#fff"/>
+                </svg>
+                <strong>Telegram · {{ telegram_text('group') }}</strong>
+                <small>{{ telegram_text('demo') }}</small>
+            </div>
+            <div id="telegram-thread" class="telegram-thread" aria-live="polite" aria-atomic="true">
+                {% set meta = dict(logo='meta', platform='Meta Ads', id='ACT-10293', balance=6580, wallet=18210) %}
+                {% set google = dict(logo='google', platform='Google Ads', id='ADS-8156', balance=320, wallet=12000) %}
+                {% set tiktok = dict(logo='tiktok', platform='TikTok Ads', id='ADV-7721', balance=3680, wallet=6210) %}
+                {% set channels = [meta, google, tiktok] %}
+                {% for account, change in [(none, none), (google, 1500), (meta, -500), (tiktok, none)] %}
+                {% set i = loop.index0 %}
+                <div {% if i %}x-cloak{% endif %} x-show="command === {{ i }}" class="telegram-messages">
+                    <div class="telegram-query">
+                        <span>
+                            <span x-text="t[lang].telegramDemo.commands[{{ i }}]">{{ translations.zh.telegramDemo.commands[i] }}</span>
+                            {% if account %}{{ account.id }}{% endif %}
+                            {% if change %}{{ change|abs }}{% endif %}
+                        </span>
+                        <svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M1 7l6 5 11-11M11 10l3 2 11-11"/>
+                        </svg>
+                    </div>
+                    <div class="telegram-answer">
+                        <img src="{{ logo }}" alt="" width="40" height="40" loading="lazy">
+                        <div class="telegram-bubble">
+                            <strong>{{ telegram_text('bot') }}</strong>
+                            {% if not account %}
+                            <p>{{ telegram_text('wallet') }}</p>
+                            <b>${{ '{:,}'.format(channels|sum(attribute='wallet')) }}.00</b>
+                            <dl>
+                                {% for channel in channels %}
+                                <div>
+                                    <dt>{{ brand_icon(channel.logo) }}{{ channel.platform }}</dt>
+                                    <dd>${{ '{:,}'.format(channel.wallet) }}.00</dd>
+                                </div>
+                                {% endfor %}
+                            </dl>
+                            {% else %}
+                            <p class="telegram-status">{{ telegram_text('sent') }}<span aria-hidden="true">→</span>{{ telegram_text('done') }}</p>
+                            <dl>
+                                <div><dt>{{ brand_icon(account.logo) }}{{ account.platform }}</dt><dd>{{ account.id }}</dd></div>
+                                <div><dt>{{ telegram_text('before') }}</dt><dd>${{ '{:,}'.format(account.balance) }}.00</dd></div>
+                                <div><dt x-text="t[lang].telegramDemo.balances[{{ i }}]">{{ translations.zh.telegramDemo.balances[i] }}</dt>
+                                    <dd>${{ '{:,}'.format(account.balance + change if change else 0) }}.00</dd></div>
+                            </dl>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>

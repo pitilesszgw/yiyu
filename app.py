@@ -17,8 +17,11 @@ import sys
 import os
 sys.path.append(os.path.dirname(__file__))
 from agent import generate_daily_articles
+from brand import BRAND, english_brand
 from douyin_parser import DouyinParseError, parse_douyin_video
 
+app.jinja_env.globals['brand'] = BRAND
+app.jinja_env.filters['english_brand'] = english_brand
 app.jinja_env.filters['markdown'] = lambda text: markdown.markdown(text, extensions=['extra', 'nl2br'])
 
 # Database helper

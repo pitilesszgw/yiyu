@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 # Add the current directory to sys.path so we can import local helpers.
 sys.path.append(os.path.dirname(__file__))
 from db import get_db_connection
+from brand import BRAND
 from minimax_utils import MiniMaxClient
 
 
@@ -54,8 +55,9 @@ def generate_article(client, topic, seo_context, article_format):
     Generate one medium-length SEO article with a varied editorial structure.
     """
     system_prompt = f"""
-你是“以渔数媒”的内容编辑、海外广告投放顾问和 SEO 优化师。
-以渔数媒服务出海企业，核心场景包括海外广告账户开户、充值、余额预警、多账户管理、广告素材投放、财务对账与投放风控。
+你是“{BRAND['zh']}”的内容编辑、海外广告投放顾问和 SEO 优化师。
+{BRAND['zh']}服务出海企业，核心场景包括海外广告账户开户、充值、余额预警、多账户管理、广告素材投放、财务对账与投放风控。
+英文标题、摘要和正文中提及“{BRAND['zh']}”或“以渔”时，品牌名统一写作“{BRAND['en']}”。
 
 {seo_context}
 

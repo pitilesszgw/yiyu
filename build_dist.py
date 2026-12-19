@@ -8,6 +8,8 @@ from app import app, get_db
 app.config['FREEZER_DESTINATION'] = os.path.join(os.path.dirname(__file__), 'dist')
 app.config['FREEZER_DEFAULT_MIMETYPE'] = 'text/html'
 app.config['FREEZER_REMOVE_EXTRA_FILES'] = False
+# Keep the 4K source in the workspace. Both public pages use the web encode.
+app.config['FREEZER_STATIC_IGNORE'] = ['videos/eyu-system-intro.mp4', '.DS_Store']
 
 freezer = Freezer(app)
 

@@ -1,0 +1,86 @@
+<section id="insights" class="spend-show feature-band" x-data="spendReport" aria-labelledby="spend-title">
+    <div class="wrap">
+        <div class="feature-copy">
+            <h2 id="spend-title">{{ tr('featSpendTitle') }}</h2>
+            <p>{{ tr('featSpendBody') }}</p>
+        </div>
+        <div class="spend-report">
+            <div class="spend-toolbar">
+                <span>{{ tr('featSpend') }}{{ tr('sample') }}</span>
+                <button type="button" @click="exportReport()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+                    </svg>
+                    {{ tr('featExport') }}
+                </button>
+            </div>
+            <div class="spend-panel">
+                <div>
+                    <div class="spend-controls">
+                        <div aria-live="polite">
+                            <span x-text="[t[lang].featDayRange,t[lang].featWeekRange,t[lang].featMonthRange][period]"></span>
+                            <strong x-text="money(total)"></strong>
+                        </div>
+                        <div class="spend-pills" role="group" :aria-label="t[lang].featPeriod">
+                            {% for key in ['featDays','featWeeks','featMonths'] %}
+                            <button type="button" :aria-pressed="period === {{ loop.index0 }}"
+                                    @click="period = {{ loop.index0 }}; selectedPoint = null">{{ tr(key) }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="spend-plot">
+                        <template x-for="range in [period]" :key="range">
+                            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                                <defs>
+                                    <linearGradient id="spend-fill" x1="0" y1="0" x2="0" y2="1">
+                                        <stop stop-color="#518dff" stop-opacity=".56"/>
+                                        <stop offset="1" stop-color="#305cff" stop-opacity=".02"/>
+                                    </linearGradient>
+                                    <linearGradient id="spend-line">
+                                        <stop stop-color="#717bff"/><stop offset=".63" stop-color="#699dff"/><stop offset="1" stop-color="#55e2c2"/>
+                                    </linearGradient>
+                                </defs>
+                                <path :d="curve + ' V100 H0 Z'" fill="url(#spend-fill)"/>
+                                <path :d="curve" fill="none" stroke="url(#spend-line)" stroke-width="4" vector-effect="non-scaling-stroke"/>
+                            </svg>
+                        </template>
+                        <template x-for="(point, index) in points" :key="index">
+                            <button type="button" :style="{left: point.x + '%', top: point.y + '%'}"
+                                    :aria-label="point.label + ' · ' + money(point.value)"
+                                    :aria-pressed="selectedPoint === index" @click="selectedPoint = selectedPoint === index ? null : index">
+                                <span x-text="money(point.value)"></span>
+                            </button>
+                        </template>
+                        <div class="spend-labels" aria-hidden="true">
+                            <template x-for="point in points"><span x-text="point.label"></span></template>
+                        </div>
+                    </div>
+                </div>
+                <div class="spend-board">
+                    <div class="spend-controls">
+                        <strong>{{ tr('featRank') }}</strong>
+                        <div class="spend-pills" role="group" :aria-label="t[lang].featRank">
+                            {% for key, group in [('featChannel','platform'),('featAccount','account'),('featClient','client'),('featSales','owner')] %}
+                            <button type="button" :aria-pressed="groupBy === '{{ group }}'" @click="groupBy = '{{ group }}'">{{ tr(key) }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <ol aria-live="polite">
+                        <template x-for="(row, index) in ranking" :key="row.name">
+                            <li>
+                                <div>
+                                    <svg x-show="groupBy === 'platform' || groupBy === 'account'" viewBox="0 0 24 24" aria-hidden="true">
+                                        <use :href="'{{ url_for('static', filename='home/brands/logos.svg') }}#' + row.logo" width="24" height="24"/>
+                                    </svg>
+                                    <span x-text="row.name"></span>
+                                    <b x-text="money(row.value)"></b>
+                                </div>
+                                <div class="spend-bar"><i :style="{width: (100 * row.value / ranking[0].value) + '%'}"></i></div>
+                            </li>
+                        </template>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

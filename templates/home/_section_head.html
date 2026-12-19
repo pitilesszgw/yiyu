@@ -1,0 +1,22 @@
+{% from 'home/_common.html' import shared -%}
+{% if translations is not defined %}
+    {% set translations = {
+        'zh': dict(shared.zh, title=page_title|default(brand.zh), page=copy.zh if copy is defined else {}),
+        'en': dict(shared.en, title=page_title_en|default(brand.en), page=copy.en if copy is defined else {})
+    } %}
+{% endif %}
+<meta name="theme-color" content="#020816">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ brand.zh }}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+{% include '_site_icons.html' %}
+{% if current == "home" %}
+<link rel="preload" as="image" href="{{ url_for('static', filename='home/tail.webp') }}">
+{% endif %}
+{% for sheet in ['site'] + sheets|default(['sections']) %}
+<link rel="stylesheet" href="{{ url_for('static', filename='home/' ~ sheet ~ '.css') }}">
+{% endfor %}
+<script id="translations" type="application/json">{{ translations|tojson }}</script>
+{% for source in ['home/site'] + scripts|default([]) + ['vendor/alpine.min'] %}
+<script defer src="{{ url_for('static', filename=source ~ '.js') }}"></script>
+{% endfor %}

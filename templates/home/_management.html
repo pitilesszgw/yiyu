@@ -1,0 +1,54 @@
+{% set initial = translations.zh.featRequests.open %}
+<section id="management" class="delivery-show feature-band" x-data="accountRequests" aria-labelledby="delivery-title">
+    <div class="wrap feature-split">
+        <div class="feature-copy">
+            <h2 id="delivery-title">{{ tr('featSetup') }}<br>{{ tr('featProgress') }}</h2>
+            <div class="delivery-kinds" role="group" :aria-label="t[lang].featTypes">
+                {% for key, request in translations.zh.featRequests.items() %}
+                <button type="button" :aria-pressed="kind === '{{ key }}'" @click="kind = '{{ key }}'; stage = 0"
+                        aria-controls="delivery-stages delivery-demo" x-text="t[lang].featRequests.{{ key }}.label">{{ request.label }}</button>
+                {% endfor %}
+            </div>
+            <div class="delivery-controls" id="delivery-stages" role="group" :aria-label="t[lang].featStages">
+                {% for item in initial.steps %}
+                <button type="button" :aria-pressed="stage === {{ loop.index0 }}" @click="stage = {{ loop.index0 }}"
+                        aria-controls="delivery-info delivery-demo" x-text="requestCopy.steps[{{ loop.index0 }}].label">{{ item.label }}</button>
+                {% endfor %}
+            </div>
+            <p id="delivery-info" x-text="currentStage.body">{{ initial.steps[0].body }}</p>
+        </div>
+        <div class="delivery-scene" id="delivery-demo" :data-stage="stage" :data-kind="kind" aria-live="polite">
+            <div class="delivery-asset">
+                <div>
+                    <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <use :href="'{{ url_for('static', filename='home/brands/logos.svg') }}#' + account.logo" width="24" height="24"/>
+                    </svg>
+                    <span x-text="account.platform">Meta Ads</span>
+                </div>
+                <strong x-text="t[lang].featClients[account.client]">{{ translations.zh.featClients[0] }}</strong>
+                <span x-text="account.ticket + (kind === 'open' && stage === 0 ? '' : ' · ' + account.id)">WO-1023</span>
+                <svg viewBox="0 0 88 88" aria-hidden="true">
+                    <path x-show="kind === 'open'" d="M26 38v-9a18 18 0 0 1 36 0v9M16 38h56v39H16zM44 53v8"/>
+                    <path x-cloak x-show="kind === 'topup'" d="M12 32h64v42H12V23l52-11v20M76 46H57a7 7 0 0 0 0 14h19"/>
+                    <path x-cloak x-show="kind === 'limit'" d="M12 26h8m20 0h36M12 62h36m20 0h8M20 26a10 10 0 1 0 20 0 10 10 0 1 0-20 0M48 62a10 10 0 1 0 20 0 10 10 0 1 0-20 0"/>
+                </svg>
+            </div>
+            <div class="delivery-ticket">
+                <div><span x-text="requestCopy.title">{{ initial.title }}</span>{{ tr('sample') }}</div>
+                <div class="delivery-meter" aria-hidden="true">
+                    {% for item in initial.steps %}<i :class="{'done':stage >= {{ loop.index0 }}}"></i>{% endfor %}
+                </div>
+                <div class="delivery-status">
+                    <div>
+                        <span x-text="currentStage.field">{{ initial.steps[0].field }}</span>
+                        <strong x-text="currentStage.value">{{ initial.steps[0].value }}</strong>
+                    </div>
+                    <div>
+                        {{ tr('featHandler') }}
+                        <b x-text="t[lang].featOwners[account.owner]">{{ translations.zh.featOwners[0] }}</b>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

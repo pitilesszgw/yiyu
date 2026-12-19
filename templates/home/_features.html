@@ -1,0 +1,56 @@
+{% set demoBrands = [
+    ('Nordwave', 'nordwave', 'M2 19V6a2 2 0 0 1 3.6-1.2L14 15V5h4v14a2 2 0 0 1-3.6 1.2L6 10v9zm18 0V5h2v14z'),
+    ('Hapjé', 'hapje', 'M3 5h4v6h10V5h4v14h-4v-5H7v5H3zm7 2a2 2 0 1 1 4 0 2 2 0 0 1-4 0'),
+    ('Mintleaf', 'mintleaf', 'M20 2C20 11 20 21 7 20l9-12L5 18C-3 4 16 4 20 2')
+] %}
+{% macro identity(path) -%}
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="{{ path }}"/></svg>
+{%- endmacro %}
+{% macro activeBrand() -%}
+<span class="tenant-name">
+    {% for name, key, mark in demoBrands %}
+    <span {% if not loop.first %}x-cloak{% endif %} x-show="tenant === '{{ key }}'">{{ identity(mark) }}{{ name }}</span>
+    {% endfor %}
+</span>
+{%- endmacro %}
+<section id="features" class="tenant-show feature-band" aria-labelledby="tenant-title"
+         x-data='tenantDemo({{ demoBrands|map(attribute=1)|list|tojson }})' :data-tenant="tenant">
+    <div class="wrap feature-split">
+        <div class="feature-copy">
+            <h2 id="tenant-title">{{ tr('featBrand') }}<br>{{ tr('featSystem') }}</h2>
+            <p>{{ tr('featBrandBody') }}</p>
+            <div class="tenant-picker" role="group" :aria-label="t[lang].featSwitch">
+                {% for name, key, mark in demoBrands %}
+                <button type="button" data-tenant="{{ key }}" :aria-pressed="tenant === '{{ key }}'" aria-label="{{ name }}"
+                        @click="select({{ loop.index0 }})">{{ identity(mark) }}</button>
+                {% endfor %}
+                {{ tr('featSwitch') }}
+            </div>
+        </div>
+        <div class="tenant-stage" x-ref="stage">
+            <div class="tenant-screen">
+                <div class="tenant-window">
+                    <i aria-hidden="true"></i>
+                    <span x-text="'portal.' + tenant + '.example'">portal.nordwave.example</span>
+                </div>
+                <div class="tenant-banner">{{ activeBrand() }}{{ tr('sample') }}</div>
+                <div class="tenant-roles">
+                    <strong>{{ tr('featTeam') }}</strong>
+                    {% for role in ['featOps','featFinance','featLead'] %}
+                    <div>{{ tr(role) }}{{ tr(role ~ 'Task') }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="tenant-phone">
+                <div>{{ activeBrand() }}</div>
+                {{ tr('featTicket') }}
+                <strong>$5,000</strong>
+                <ol>
+                    {% for tick, time in [('featReceived','10:12'), ('featMatched','10:14'), ('featPosted','10:16')] %}
+                    <li>{{ tr(tick) }}<time>{{ time }}</time></li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    </div>
+</section>
