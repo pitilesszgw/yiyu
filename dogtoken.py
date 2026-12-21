@@ -1,5 +1,6 @@
 """OpenAI-compatible text generation for the daily article job."""
 
+import json
 import os
 import time
 
@@ -56,7 +57,9 @@ class DogTokenClient:
     def _content(response):
         # Provider error bodies can contain request details. Log only known codes.
         try:
-            data = response.json()
+            # Some gateways label UTF-8 JSON as text/plain. requests then
+            # defaults to Latin-1 and silently corrupts non-ASCII strings.
+            data = json.loads(response.content)
         except ValueError:
             raise RuntimeError("DogToken 未返回有效的 JSON 响应") from None
         if not isinstance(data, dict):

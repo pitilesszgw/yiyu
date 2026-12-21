@@ -45,7 +45,7 @@ class AgentJsonResilienceTests(unittest.TestCase):
     @patch("dogtoken.requests.post")
     def test_gateway_retries_transient_failures_and_reads_chat_content(self, post, sleep):
         ok = Mock(status_code=200)
-        ok.json.return_value = {"choices": [{"message": {"content": [{"text": "正文"}]}}]}
+        ok.content = json.dumps({"choices": [{"message": {"content": [{"text": "正文"}]}}]}).encode()
         post.side_effect = [dogtoken.requests.Timeout(), Mock(status_code=429), ok]
         messages = [{"role": "user", "content": "测试"}]
         self.assertEqual(dogtoken.DogTokenClient().text_chat(messages), "正文")
@@ -76,11 +76,20 @@ class AgentJsonResilienceTests(unittest.TestCase):
             with self.subTest(status=status):
                 post.reset_mock()
                 post.return_value = Mock(status_code=status)
-                post.return_value.json.return_value = {"error": {"code": "invalid_api_key"}}
+                post.return_value.content = b'{"error": {"code": "invalid_api_key"}}'
                 with self.assertRaises(dogtoken.GenerationBlocked):
                     dogtoken.DogTokenClient().text_chat([])
                 post.assert_called_once()
                 self.assertEqual(post.call_args.kwargs["json"]["model"], "custom-model")
+
+    def test_utf8_article_survives_incorrect_transport_encoding(self):
+        article = make_article_payload()
+        text = json.dumps(article, ensure_ascii=False)
+        payload = {"choices": [{"message": {"content": text}}]}
+        response = Mock(encoding="ISO-8859-1", content=json.dumps(payload, ensure_ascii=False).encode())
+        parsed = agent._parse_article_response(dogtoken.DogTokenClient._content(response))
+        self.assertEqual(parsed["content"], article["content"])
+        ArticleIndex([]).validate(parsed)
 
     def test_rejects_repeated_or_untranslated_articles(self):
         example = make_article_payload(content="核对平台与广告账户的实际充值记录。" * 40)
