@@ -1,0 +1,80 @@
+name: Baidu daily submission
+
+on:
+  workflow_run:
+    workflows: ["Daily SEO Articles"]
+    branches: [main]
+    types: [completed]
+  schedule:
+    # 08:17 Beijing time. Catch up if the publishing workflow did not run.
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+    inputs:
+      preview:
+        type: boolean
+        description: "仅检查候选链接，不向百度提交"
+        default: true
+  push:
+    branches: [main]
+    paths: [".github/workflows/baidu-push.yml", "search_tools.py"]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: baidu-daily
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.ref == 'refs/heads/main' && vars.BAIDU_PUSH_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/baidu-push-state
+          path: progress
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - name: Defer scheduled catch-up while articles are publishing
+        if: github.event_name == 'schedule'
+        id: publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          busy=$(gh run list --branch main --workflow daily-seo-articles.yml --limit 5 \
+            --json status --jq 'any(.[]; .status != "completed")')
+          echo "busy=$busy" >> "$GITHUB_OUTPUT"
+      - name: Check published URLs and submit to Baidu
+        if: steps.publication.outputs.busy != 'true'
+        env:
+          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+          BAIDU_BATCH_LIMIT: ${{ vars.BAIDU_BATCH_LIMIT }}
+          PREVIEW: ${{ github.event_name == 'push' || inputs.preview == true }}
+        run: |
+          if [[ -z "$BAIDU_PUSH_TOKEN" ]]; then
+            echo "::error::缺少 BAIDU_PUSH_TOKEN"
+            exit 1
+          fi
+          if [[ "$PREVIEW" == true ]]; then
+            python search_tools.py baidu --history progress/accepted.tsv --preview
+          else
+            python search_tools.py baidu --history progress/accepted.tsv --allow-http
+          fi
+      - name: Save accepted URLs even after a partial failure
+        if: always() && hashFiles('progress/accepted.tsv') != ''
+        working-directory: progress
+        run: |
+          if git diff --quiet -- accepted.tsv; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add accepted.tsv
+          git commit -m "chore: record accepted Baidu URLs"
+          git push origin HEAD:refs/heads/codex/baidu-push-state

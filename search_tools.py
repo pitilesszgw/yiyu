@@ -1,7 +1,7 @@
 """Search Console and Baidu operations. Without a command, only read the local archive."""
 
 import argparse
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -108,40 +108,104 @@ def topic_metrics(session):
     return report
 
 
-def submit_baidu(batch):
-    urls = list(dict.fromkeys(batch.read_text(encoding='utf-8').splitlines()))
+ARTICLE_URL = re.compile(re.escape(ORIGIN) + r'/article/([1-9]\d*)')
+BEIJING = timezone(timedelta(hours=8))
+
+
+def baidu_candidates(live):
+    # The public article listing uses descending numeric IDs.
+    articles = sorted((int(match[1]), url) for url in live
+                      if (match := ARTICLE_URL.fullmatch(url)))
+    return [ORIGIN + path for path in ('/product-intro', '/articles')] + [
+        url for _, url in reversed(articles)]
+
+
+def baidu_history(path):
+    # Fail closed if the progress branch was not checked out or is damaged.
+    seen = {}
+    with path.open(encoding='utf-8') as f:
+        for line in f:
+            day, url = line.rstrip('\n').split('\t')
+            if not url.startswith(ORIGIN + '/') or url in seen:
+                raise RuntimeError('百度推送记录无效，请检查记录分支')
+            seen[url] = date.fromisoformat(day)
+    if not seen:
+        raise RuntimeError('缺少百度推送记录，已停止本次提交')
+    return seen
+
+
+def push_one(url, token, allow_http):
+    # HTTP is an explicit choice for this provider. Never follow redirects.
+    endpoint = BAIDU_API.replace('https://', 'http://') if allow_http else BAIDU_API
+    response = requests.post(endpoint + '?site=' + ORIGIN + '&token=' + quote(token, safe=''),
+                             data=url.encode(), headers={'Content-Type': 'text/plain'},
+                             timeout=TIMEOUT, allow_redirects=False)
+    if response.status_code == 400 and response.json().get('message') == 'over quota':
+        return None
+    result = check_response(response).json()
+    if result.get('success') != 1 or type(result.get('remain')) is not int or result['remain'] < 0:
+        raise RuntimeError('百度未确认接收，请检查站点、令牌和配额')
+    return result['remain']
+
+
+def submit_baidu(batch=None, *, history=None, allow_http=False, preview=False):
+    daily = history is not None
+    if daily:
+        today = datetime.now(BEIJING).date()
+        seen = baidu_history(history)
+        limit = min(10, int(os.getenv('BAIDU_BATCH_LIMIT') or 10))
+        if limit < 1:
+            raise ValueError('BAIDU_BATCH_LIMIT')
+        if not preview:
+            limit -= sum(day == today for day in seen.values())
+        if limit <= 0:
+            print('已达到今日推送上限')
+            return
+        live = public_urls()
+        urls = [url for url in baidu_candidates(live) if url in live and url not in seen]
+    else:
+        urls = list(dict.fromkeys(batch.read_text(encoding='utf-8').splitlines()))
+        if not all(ARTICLE_URL.fullmatch(url) for url in urls):
+            raise RuntimeError('待提交列表包含非本站中文文章')
+        limit = int(os.getenv('BAIDU_BATCH_LIMIT') or 3)
+        if limit < 1:
+            raise ValueError('BAIDU_BATCH_LIMIT')
+        live = public_urls() if urls else set()
     if not urls:
-        print('本批没有新增中文文章')
+        print('暂无待提交网址')
         return
-    if not all(re.fullmatch(re.escape(ORIGIN) + r'/article/[1-9]\d*', url) for url in urls):
-        raise RuntimeError('待提交列表包含非本站中文文章')
-    limit = int(os.getenv('BAIDU_BATCH_LIMIT') or 3)
-    if limit < 1:
-        raise ValueError('BAIDU_BATCH_LIMIT')
-    token = os.environ['BAIDU_PUSH_TOKEN'].strip()
-    if not token:
+    token = os.getenv('BAIDU_PUSH_TOKEN', '').strip()
+    if not preview and not token:
         raise ValueError('BAIDU_PUSH_TOKEN')
-    live = public_urls()
+
     accepted = 0
-    for url in urls[:limit]:
+    for url in urls:
         if url not in live:
             continue
         page = requests.get(url, allow_redirects=False, timeout=TIMEOUT)
-        if page.status_code != 200 or f'rel="canonical" href="{url}"' not in page.text or 'content="noindex' in page.text:
+        if (page.status_code != 200 or f'rel="canonical" href="{url}"' not in page.text
+                or 'content="noindex' in page.text.lower()
+                or 'noindex' in page.headers.get('X-Robots-Tag', '').lower()):
+            print(f'暂跳过未通过上线检查的网址 {url}')
             continue
-        # One URL per call so a low daily quota doesn't lose the entire batch.
-        response = requests.post(BAIDU_API + '?site=' + ORIGIN + '&token=' + quote(token, safe=''),
-                                 data=url.encode(), headers={'Content-Type': 'text/plain'},
-                                 timeout=TIMEOUT, allow_redirects=False)
-        result = check_response(response).json()
-        if result.get('success') != 1:
-            raise RuntimeError('百度未接收该网址，请检查站点归属和剩余配额')
+        remaining = None
+        if preview:
+            print(f'候选网址 {url}')
+        else:
+            if daily and datetime.now(BEIJING).date() != today:
+                break
+            remaining = push_one(url, token, allow_http)
+            if remaining is None:
+                print('百度今日配额已用完')
+                break
+            if daily:
+                with history.open('a', encoding='utf-8') as f:
+                    f.write(f'{today}\t{url}\n')
+            print(f'百度已接收 {url}，剩余配额 {remaining}')
         accepted += 1
-        remaining = int(result['remain'])
-        print(f'百度已接收 {url}，剩余配额 {remaining}')
-        if remaining <= 0:
+        if accepted >= limit or remaining == 0:
             break
-    if accepted != len(urls):
+    if not daily and not preview and accepted != len(urls):
         raise RuntimeError(f'百度本批已接收 {accepted}/{len(urls)}，请核对已上线网址和配额')
 
 
@@ -150,13 +214,16 @@ def main():
     parser.add_argument('action', nargs='?', default='plan',
                         choices=['plan', 'google-status', 'google-sync', 'metrics', 'baidu'])
     parser.add_argument('--file', type=Path)
+    parser.add_argument('--history', type=Path, help='按北京时间每日去重的推送记录')
+    parser.add_argument('--allow-http', action='store_true', help='允许向百度 HTTP 接口明文发送令牌')
+    parser.add_argument('--preview', action='store_true', help='只检查候选网址，不提交')
     args = parser.parse_args()
     if args.action == 'plan':
         local_plan()
     elif args.action == 'baidu':
-        if not args.file:
-            parser.error('请用 --file 指定本次新增的中文链接列表')
-        submit_baidu(args.file)
+        if bool(args.file) == bool(args.history):
+            parser.error('请指定 --file 或 --history 其中一项')
+        submit_baidu(args.file, history=args.history, allow_http=args.allow_http, preview=args.preview)
     else:
         with google_session(read_only=args.action != 'google-sync') as session:
             if args.action == 'metrics':

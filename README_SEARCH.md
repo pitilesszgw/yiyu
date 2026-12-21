@@ -8,7 +8,7 @@
 
 ## GitHub Actions 设置
 
-在站点归属和权限确认后，按需配置下列仓库变量。三个服务开关彼此独立，默认全部关闭。
+在站点归属和权限确认后，按需配置下列仓库变量。Google 的两项服务默认关闭。百度任务使用单独的开关和密钥。
 
 | Variables | 用途 |
 | --- | --- |
@@ -17,20 +17,26 @@
 | GSC_PROPERTY | 默认使用 `https://yiyufish.com/`，域名资源填 `sc-domain:yiyufish.com` |
 | GSC_SITEMAP_ENABLED | 设为 `true` 后在 Cloudflare 部署成功后查询地图状态。仅在未登记且正式地图可用时提交 |
 | GSC_METRICS_ENABLED | 设为 `true` 后在每日选题前读取 Google 网页搜索表现 |
-| BAIDU_PUSH_ENABLED | 设为 `true` 后在每日部署成功后推送本批新增中文文章 |
-| BAIDU_BATCH_LIMIT | 每批提交上限，默认 3。根据百度站点配额设置 |
+| BAIDU_PUSH_ENABLED | 配置密钥后默认启用，设为 `false` 可暂停 |
+| BAIDU_BATCH_LIMIT | 每日任务默认上限 10，可设为 1 到 10。手工文件模式默认每批 3 条 |
 
 需要自动化时，将下列私密配置保存在 GitHub Actions Secrets 中。不要提交到 Git、写进站点文件或粘贴到对话中。
 
 - `GSC_SERVICE_ACCOUNT_JSON` 使用已启用 Search Console API 的服务账号 JSON。先在已验证的站点给该账号授予对应权限。仅做报告时可只开读取功能。
-- `BAIDU_PUSH_TOKEN` 使用百度搜索资源平台中对应正式站的普通收录 API 令牌。脚本只向百度 HTTPS 接口提交，不降级到 HTTP。
+- `BAIDU_PUSH_TOKEN` 使用百度搜索资源平台中对应正式站的普通收录 API 令牌。定时任务已明确启用百度官方 HTTP 接口，准入密钥在传输时为明文。接口请求禁止跳转。更换密钥时同步更新此 Secret。
 
 ## 收录与结果核对
 
 1. 发布后核对 [站点地图](https://yiyufish.com/sitemap.xml) 和 [robots.txt](https://yiyufish.com/robots.txt)。确认主域名下页面可访问，并在两个平台完成验证。
 2. 在 [Google Search Console](https://search.google.com/search-console/) 提交地图，或启用自动登记。已配置服务账号时，`python3 search_tools.py google-status` 只读查询，`python3 search_tools.py google-sync` 会在地图缺失时尝试登记。地图被接收后，仍应通过网址检查核实网页索引状态。
-3. 在 [百度搜索资源平台](https://ziyuan.baidu.com/linksubmit/index) 的普通收录中按可用权限提交地图或链接。每日任务保留 7 天的 `new-article-urls` 下载包。自动推送只处理已进入正式地图、返回 200 且规范地址一致的中文文章。遇到剩余配额为零会停止。需要补交时，对照日志只保留未接收网址，可手动提交或在已配置令牌的环境运行 `python3 search_tools.py baidu --file 待补交.txt`，文件每行一个完整网址。
-4. 站长平台的任务失败不会回滚已发布页面。检查 Actions 对应步骤的结果和日志，区分地图登记、链接接收和实际收录。
+3. 可在 [百度搜索资源平台](https://ziyuan.baidu.com/linksubmit/index) 的普通收录中按权限提交地图。站点地图和普通链接的配额分开计算。百度接收推送后仍需抓取、评估才能收录。
+
+## 百度每日推送
+
+- 时间均为北京时间。`Daily SEO Articles` 计划在每天 00:00 启动，GitHub 可能延迟调度。该任务结束后触发 `Baidu daily submission`，发布失败时也会检查线上已有页面。08:17 再检查一次，如果文章仍在发布，等发布任务结束后再推送。
+- 从正式站点地图中选出产品介绍、行业动态和按 ID 从新到旧排列的中文文章。只推送未登记且返回 200、规范地址一致、允许索引的页面。当天最多 10 条，收到百度零余额或超额回复就停止。其他错误会使任务失败并尽量保存已确认的结果。
+- `codex/baidu-push-state` 分支的 `accepted.tsv` 逐行保存接收日期和公开网址。保留该分支以便去重。首次导入已确认接收的首页、产品介绍、行业动态和 7 篇文章。站外手动提交不会自动写入记录。
+- 在 Actions 中手动运行时默认勾选 `preview`，只检查下一批候选，不提交也不计入记录。修改推送脚本或工作流并推到 main 时也只做预览。取消勾选后按当天剩余额度运行。手动使用旧的 `python3 search_tools.py baidu --file 待补交.txt` 时仅支持中文文章，默认使用 HTTPS，且不会更新自动任务记录。
 
 ## 选题和内容质量
 
