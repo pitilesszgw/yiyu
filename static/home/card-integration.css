@@ -39,7 +39,7 @@
     align-items: center;
     white-space: nowrap;
 }
-.provider-icon { width: 2.25em; height: 2.25em; object-fit: contain; margin-bottom: .66em; }
+.provider-icon { width: 2.25em; height: 2.25em; object-fit: contain; margin-bottom: .66em; filter: drop-shadow(0 0 14px #55e2c244); }
 /* The official YouCard wordmark starts with a square symbol. */
 .provider-youcard { object-fit: cover; object-position: left; transform: scale(1.12); }
 .provider-btreemint { border-radius: 50%; }
@@ -52,23 +52,19 @@
     margin-top: .35em;
     font-size: clamp(12px, 2.18cqw, 13px);
     line-height: 1.4;
-    color: #bbc6e4;
+    color: #65efca;
 }
 .provider-status svg { width: 1em; height: 1em; }
-.card-providers:lang(en) .provider-status svg { display: none; }
-.available .provider-status { color: #65efca; }
-.available .provider-icon { filter: drop-shadow(0 0 14px #55e2c244); }
 .provider-wire {
     position: absolute;
     inset: auto 0 0;
     width: 100%;
     height: var(--wire-height);
     pointer-events: none;
-    stroke: #a8bade88;
-    stroke-dasharray: 4 5;
+    stroke: #53eccc;
+    stroke-width: 1.5;
     fill: none;
 }
-.available .provider-wire { stroke: #53eccc; stroke-width: 1.5; stroke-dasharray: none; }
 .wire-compact, .wire-pulse { display: none; }
 .wire-pulse {
     stroke: #f2fffd;
@@ -81,7 +77,9 @@
 .bt-float { width: 82%; transform-style: preserve-3d; }
 @media (prefers-reduced-motion: no-preference) {
     .partner[data-visible] .bt-float { animation: drift 6.2s ease-in-out infinite; }
-    .partner[data-visible] .wire-pulse { display: block; animation: card-signal 2.2s ease-in-out infinite; }
+    .partner[data-visible] .wire-pulse { display: block; animation: card-signal 2.2s ease-in-out var(--pulse-delay, 0s) infinite; }
+    .card-providers li:nth-child(3n+1) { --pulse-delay: -.7s; }
+    .card-providers li:nth-child(3n+2) { --pulse-delay: -1.4s; }
 }
 @keyframes card-signal {
     0% { opacity: 0; }
@@ -123,32 +121,23 @@
 .bt-note b { color: white; font-variant-numeric: tabular-nums; }
 @container (max-width: 555px) {
     .card-providers {
-        --row-gap: 50px;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        --row-gap: 52px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-auto-rows: 1fr;
         row-gap: var(--row-gap);
         font-size: clamp(13px, 4cqw, 16px);
     }
-    .card-providers li.available { grid-row: 1; grid-column: 2; }
-    .card-providers li.available + .available { grid-column: 3; }
-    .card-providers li:not(.available) { grid-row: 2; }
     .wire-wide { display: none; }
     .wire-compact { display: block; }
-    .available .provider-wire {
-        height: calc((100% + var(--wire-height) + var(--row-gap) - 12px) / 2);
+    /* Upper connectors occupy only the gap between the two rows. */
+    .card-providers li:nth-child(-n+3) .provider-wire {
+        top: calc((100% - var(--wire-height) - var(--row-gap) - 12px) / 2 + 10px);
+        bottom: auto;
+        height: calc(var(--row-gap) - 20px);
     }
 }
 @container (max-width: 395px) {
-    .provider-status svg { display: none; }
     .card-providers:lang(en) .provider-status { font-size: clamp(11px, 3.1cqw, 12px); }
-}
-@container (max-width: 355px) {
-    .card-providers:lang(en) li:not(.available) .provider-status {
-        max-width: 5em;
-        white-space: normal;
-        text-align: center;
-        line-height: 1.2;
-    }
 }
 @media (max-width: 970px) {
     .partner-grid { grid-template-columns: 48% 1fr; gap: 0 2%; }

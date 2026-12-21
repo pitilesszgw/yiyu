@@ -6,16 +6,16 @@
         </header>
         <div class="partner-stage">
             {% set providers = [
-                ('photonpay', 'cards/photonpay.png', false),
-                ('airwallex', 'cards/airwallex.ico', false),
-                ('btreemint', 'btreemint.png', true),
-                ('youcard', 'cards/youcard.png', true),
-                ('pingpong', 'cards/pingpong.png', false),
-                ('worldfirst', 'cards/worldfirst.svg', false)
+                ('photonpay', 'cards/photonpay.png'),
+                ('airwallex', 'cards/airwallex.ico'),
+                ('btreemint', 'btreemint.png'),
+                ('youcard', 'cards/youcard.png'),
+                ('pingpong', 'cards/pingpong.png'),
+                ('worldfirst', 'cards/worldfirst.svg')
             ] %}
             <ul class="card-providers" role="list" :aria-label="t[lang].cardProviders">
-                {% for key, icon, available in providers %}
-                <li{% if available %} class="available"{% endif %}>
+                {% for key, icon in providers %}
+                <li>
                     <img class="provider-icon provider-{{ key }}" loading="lazy" width="44" height="44"
                          src="{{ url_for('static', filename='home/brands/' ~ icon) }}" alt="">
                     <strong x-text="t[lang].providerNames.{{ key }}">{{ translations[g.lang].providerNames[key] }}</strong>
@@ -23,21 +23,19 @@
                         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
                              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="8" cy="8" r="6.5"/>
-                            {% if available %}<path d="m5 8 2 2 4-4"/>{% else %}<path d="M8 4.5V8l2.5 1.5"/>{% endif %}
+                            <path d="m5 8 2 2 4-4"/>
                         </svg>
-                        {{ tr('providerAvailable' if available else 'providerSoon') }}
+                        {{ tr('providerSupported') }}
                     </span>
                     {% set x = (loop.index0 + 0.5) * 100 / loop.length %}
-                    {# On narrow screens the two available providers sit above the four upcoming ones. #}
-                    {% set compact_x = [12.5, 37.5, 37.5, 62.5, 62.5, 87.5][loop.index0] %}
+                    {% set first_row = loop.index0 < 3 %}
+                    {% set compact_x = (loop.index0 % 3 + 0.5) * 100 / 3 %}
                     <svg class="provider-wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                         {% for layout, start in [('wide', x), ('compact', compact_x)] %}
-                        {% set curve = '18 50 5 50 25' if layout == 'compact' and available else '56 50 29 50 82' %}
+                        {% set route = 'M' ~ start ~ ' 0 ' ~ ('V100' if layout == 'compact' and first_row else 'C' ~ start ~ ' 56 50 29 50 82 V100') %}
                         <g class="wire-{{ layout }}">
-                            <path d="M{{ start }} 0 C{{ start }} {{ curve }} V100" vector-effect="non-scaling-stroke"/>
-                            {% if available %}
-                            <path class="wire-pulse" d="M{{ start }} 0 C{{ start }} {{ curve }} V100" vector-effect="non-scaling-stroke"/>
-                            {% endif %}
+                            <path d="{{ route }}" vector-effect="non-scaling-stroke"/>
+                            <path class="wire-pulse" d="{{ route }}" vector-effect="non-scaling-stroke"/>
                         </g>
                         {% endfor %}
                     </svg>
