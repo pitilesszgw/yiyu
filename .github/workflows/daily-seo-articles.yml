@@ -41,8 +41,20 @@ jobs:
         run: |
           python restore_article_archive.py
 
+      - name: Read search performance by topic
+        if: vars.GSC_METRICS_ENABLED == 'true'
+        continue-on-error: true
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+        run: python search_tools.py metrics --file "$RUNNER_TEMP/topics.json"
+
       - name: Generate daily SEO articles and rebuild dist
         env:
+          SEO_TOPIC_METRICS: ${{ runner.temp }}/topics.json
+          SEO_NEW_URLS: ${{ runner.temp }}/new-articles.txt
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BAIDU_SITE_VERIFICATION: ${{ vars.BAIDU_SITE_VERIFICATION }}
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
         run: |
@@ -92,3 +104,26 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
           command: deploy
+
+      - name: Check or register the Google sitemap
+        if: vars.GSC_SITEMAP_ENABLED == 'true'
+        continue-on-error: true
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+        run: python search_tools.py google-sync
+
+      - name: Keep the new URL list for manual submission
+        uses: actions/upload-artifact@v4
+        with:
+          name: new-article-urls
+          path: ${{ runner.temp }}/new-articles.txt
+          retention-days: 7
+
+      - name: Submit newly published Chinese articles to Baidu
+        if: vars.BAIDU_PUSH_ENABLED == 'true'
+        continue-on-error: true
+        env:
+          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+          BAIDU_BATCH_LIMIT: ${{ vars.BAIDU_BATCH_LIMIT }}
+        run: python search_tools.py baidu --file "$RUNNER_TEMP/new-articles.txt"

@@ -81,7 +81,11 @@ export async function submitLead(request) {
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname === "/api/lead") return submitLead(request);
+    const url = new URL(request.url);
+    if (url.pathname === "/api/lead") return submitLead(request);
+    if (url.hostname === "www.yiyufish.com" && ["GET", "HEAD"].includes(request.method)) {
+      return Response.redirect("https://yiyufish.com" + url.pathname + url.search, 301);
+    }
     return env.ASSETS.fetch(request);
   },
 };

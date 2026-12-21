@@ -163,9 +163,18 @@ test("cross-origin and unsupported requests are rejected", async (t) => {
   assert.equal(mock.mock.callCount(), 0);
 });
 
+test("www pages redirect to the canonical host with their path and query intact", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const path = "/en/article/42?utm_source=demo";
+    const response = await worker.fetch(new Request("https://www.yiyufish.com" + path, { method }), {});
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), "https://yiyufish.com" + path);
+  }
+});
+
 test("the existing website continues through the assets binding", async () => {
   for (const path of ["/", "/yiyu", "/articles", "/static/images/wechat-contact-qr.png"]) {
-    const req = new Request("https://www.yiyufish.com" + path);
+    const req = new Request("https://yiyufish.com" + path);
     const response = await worker.fetch(req, {
       ASSETS: { fetch: async (received) => {
         assert.equal(received, req);

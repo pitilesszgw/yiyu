@@ -17,13 +17,16 @@
 } %}
 
 {% macro category(key) -%}
-{% set id = key if key in copy.zh.categories else 'other' -%}
-<span x-text="t[lang].page.categories.{{ id }}">{{ copy.zh.categories[id] }}</span>
+{% set id = key if key in copy[g.lang].categories else 'other' -%}
+<span x-text="t[lang].page.categories.{{ id }}">{{ copy[g.lang].categories[id] }}</span>
 {%- endmacro %}
 
 {% macro text(article, field) -%}
-<span x-show="lang === 'zh'">{{ article[field] }}</span>
-<span x-show="lang === 'en'" x-cloak>{{ (article[field ~ '_en'] or article[field]) | english_brand }}</span>
+{% if g.lang == 'en' and article.translated %}
+<span>{{ (article[field ~ '_en'] or article[field]) | english_brand }}</span>
+{% else %}
+<span{% if g.lang == 'en' %} lang="zh-CN"{% endif %}>{{ article[field] }}</span>
+{% endif %}
 {%- endmacro %}
 
 {% macro cover(article) -%}
@@ -48,7 +51,7 @@
             <path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/>
         </svg>
         <span {% if detail %}id{% else %}class{% endif %}="article-view-count" data-article-id="{{ article.id }}" data-base-views="{{ article.views }}">{{ article.views }}</span>
-        <span x-text="t[lang].page.reads">{{ copy.zh.reads }}</span>
+        <span x-text="t[lang].page.reads">{{ copy[g.lang].reads }}</span>
     </span>
 </div>
 {%- endmacro %}

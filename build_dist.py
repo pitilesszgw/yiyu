@@ -3,6 +3,7 @@ import os
 from flask import Flask
 from flask_frozen import Freezer
 from app import app, get_db
+import seo
 
 # Set freezer config
 app.config['FREEZER_DESTINATION'] = os.path.join(os.path.dirname(__file__), 'dist')
@@ -22,6 +23,12 @@ def write_cloudflare_headers():
             "  Cache-Control: no-store, no-cache, must-revalidate, max-age=0\n"
             "/article/*\n"
             "  Cache-Control: no-store, no-cache, must-revalidate, max-age=0\n"
+            "/en/articles\n"
+            "  Cache-Control: no-store, no-cache, must-revalidate, max-age=0\n"
+            "/en/article/*\n"
+            "  Cache-Control: no-store, no-cache, must-revalidate, max-age=0\n"
+            "/sitemap.xml\n"
+            "  Cache-Control: public, max-age=0, must-revalidate\n"
             "/api/articles.json\n"
             "  Cache-Control: no-store, no-cache, must-revalidate, max-age=0\n"
         )
@@ -56,6 +63,14 @@ def article_detail():
         articles = cur.fetchall()
         for article in articles:
             yield {'article_id': article['id']}
+
+@freezer.register_generator
+def article_detail_en():
+    with app.app_context():
+        for article in get_db().execute('SELECT * FROM articles'):
+            if seo.is_public(article) and seo.has_translation(article):
+                yield {'article_id': article['id']}
+
 
 if __name__ == '__main__':
     print(f"Building static site to: {app.config['FREEZER_DESTINATION']}")

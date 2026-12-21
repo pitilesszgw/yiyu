@@ -1,29 +1,32 @@
 {% extends 'home/_section.html' %}
-{% from 'home/_article_parts.html' import copy, category, text, cover, meta %}
+{% from 'home/_article_parts.html' import copy, category, cover, meta %}
 {% set current = 'articles' %}
 {% set page_title = article.title ~ ' - ' ~ brand.zh %}
 {% set page_title_en = ((article.title_en or article.title) | english_brand) ~ ' - ' ~ brand.en %}
+{% set page_name = (article.title_en | english_brand) if g.lang == 'en' else article.title %}
+{% set description_zh = (article.summary or article.content or article.title)|striptags|truncate(160) %}
+{% set description_en = (article.summary_en or article.content_en or article.title_en or description_zh)|english_brand|striptags|truncate(180) %}
 {% set page_css = 'articles' %}
 {% set scripts = ['home/article-views'] %}
 
 {% block content %}
 <article class="section-wrap article-detail">
-    <a href="/articles" class="article-back"><span aria-hidden="true">←</span> <span x-text="t[lang].page.returnList">{{ copy.zh.returnList }}</span></a>
+    <a href="{{ g.prefix }}/articles" data-localized class="article-back"><span aria-hidden="true">←</span> <span x-text="t[lang].page.returnList">{{ copy[g.lang].returnList }}</span></a>
     <header>
         {{ category(article.category_id) }}
-        <h1>{{ text(article, 'title') }}</h1>
+        <h1>{{ page_name }}</h1>
         {{ meta(article, true) }}
     </header>
     {{ cover(article) }}
-    <div class="prose" x-show="lang === 'zh'">{{ (article.content or '') | markdown | safe }}</div>
-    <div class="prose" x-show="lang === 'en'" x-cloak>{{ (article.content_en or article.content or '') | english_brand | markdown | safe }}</div>
+    {% set body = (article.content_en | english_brand) if g.lang == 'en' else article.content %}
+    <div class="prose">{{ (body or '') | markdown | safe }}</div>
     <div class="article-share" x-data="{status: 'link'}">
-        <span x-text="t[lang].page.share">{{ copy.zh.share }}</span>
+        <span x-text="t[lang].page.share">{{ copy[g.lang].share }}</span>
         <a :href="'https://twitter.com/intent/tweet?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">X</a>
         <a :href="'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">LinkedIn</a>
         <button type="button" aria-live="polite" x-text="t[lang].page[status]"
                 @click="status = await copyArticleLink()"
-                @blur="status = 'link'">{{ copy.zh.link }}</button>
+                @blur="status = 'link'">{{ copy[g.lang].link }}</button>
     </div>
 </article>
 {% endblock %}

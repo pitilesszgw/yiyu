@@ -1,0 +1,38 @@
+{% from 'home/_common.html' import shared %}
+{% set page_path = url_for(request.endpoint, **request.view_args) %}
+{% set canonical = site_origin ~ page_path %}
+{% set base_path = page_path[g.prefix|length:] %}
+{% set home_url = site_origin ~ g.prefix ~ '/' %}
+{% set labels = shared[g.lang] %}
+{% if noindex %}
+<meta name="robots" content="noindex, follow">
+{% else %}
+<link rel="canonical" href="{{ canonical }}">
+{% if translated|default(true) %}
+<link rel="alternate" hreflang="zh-CN" href="{{ site_origin }}{{ base_path }}">
+<link rel="alternate" hreflang="en" href="{{ site_origin }}/en{{ base_path }}">
+<link rel="alternate" hreflang="x-default" href="{{ site_origin }}{{ base_path }}">
+{% endif %}
+{% if current != 'home' %}
+{% set crumbs = [{'@type': 'ListItem', 'position': 1, 'name': labels.home, 'item': home_url}] %}
+{% if article is defined or workspace %}
+{% set parent = '/articles' if article is defined else '/tools' %}
+{% set _ = crumbs.append({'@type': 'ListItem', 'position': 2, 'name': labels[current], 'item': site_origin ~ g.prefix ~ parent}) %}
+{% endif %}
+{% set _ = crumbs.append({'@type': 'ListItem', 'position': crumbs|length + 1, 'name': page_name|default(labels[current]), 'item': canonical}) %}
+<script type="application/ld+json">{{ {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': crumbs}|tojson }}</script>
+{% endif %}
+{% if article is defined %}
+{% set story = {
+    '@context': 'https://schema.org', '@type': 'Article', 'headline': page_name,
+    'mainEntityOfPage': canonical, 'description': translations[g.lang].description,
+    'inLanguage': 'en' if g.lang == 'en' else 'zh-CN',
+    'publisher': {'@type': 'Organization', 'name': 'BRAVOTREE TECHNOLOGY LIMITED', 'url': site_origin}
+} %}
+{% if published %}{% set _ = story.update(datePublished=published) %}{% endif %}
+{% if article.image and article.image.startswith('https://') and 'picsum.photos/' not in article.image %}
+{% set _ = story.update(image=article.image) %}
+{% endif %}
+<script type="application/ld+json">{{ story|tojson }}</script>
+{% endif %}
+{% endif %}

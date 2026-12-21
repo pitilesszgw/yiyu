@@ -1,4 +1,4 @@
-from flask import Flask, render_template, g, request, jsonify, Response, send_from_directory
+from flask import Flask, render_template, g, request, jsonify, Response, send_from_directory, abort, redirect
 import os
 import sqlite3
 import re
@@ -17,10 +17,26 @@ import sys
 import os
 sys.path.append(os.path.dirname(__file__))
 from agent import generate_daily_articles
+import seo
 from brand import BRAND, english_brand
 from douyin_parser import DouyinParseError, parse_douyin_video
 
-app.jinja_env.globals['brand'] = BRAND
+app.jinja_env.globals.update(brand=BRAND, site_origin=seo.ORIGIN)
+# Only public verification tags belong in the generated HTML.
+for name in ('GOOGLE_SITE_VERIFICATION', 'BAIDU_SITE_VERIFICATION'):
+    value = os.getenv(name, '').strip()
+    if re.fullmatch(r'[a-zA-Z0-9_=-]{1,256}', value):
+        app.config[name] = value
+
+
+@app.before_request
+def prepare_public_page():
+    if request.method in ('GET', 'HEAD') and request.host == 'www.yiyufish.com':
+        return redirect(seo.ORIGIN + (request.full_path if request.query_string else request.path), code=301)
+    g.lang = 'en' if request.path.startswith('/en/') else 'zh'
+    g.prefix = '/en' if g.lang == 'en' else ''
+
+
 app.jinja_env.filters['english_brand'] = english_brand
 app.jinja_env.filters['markdown'] = lambda text: markdown.markdown(text, extensions=['extra', 'nl2br'])
 
@@ -156,41 +172,53 @@ def pricing():
 def product_intro():
     return render_template('product_intro.html')
 
-@app.route('/login')
-def login():
-    return render_template('login.html')
-
-@app.route('/register')
-def register():
-    return render_template('login.html', is_register=True)
-
 @app.route('/dashboard')
 def dashboard():
     return render_template('dashboard.html')
 
 @app.route('/articles')
 def articles():
-    db = get_db()
-    cur = db.cursor()
-    cur.execute('SELECT * FROM articles ORDER BY id DESC')
-    db_articles = cur.fetchall()
-    
-    # Convert sqlite3.Row objects to dicts
-    articles_list = [dict(row) for row in db_articles]
-    
+    rows = get_db().execute('SELECT * FROM articles ORDER BY id DESC')
+    articles_list = []
+    for row in rows:
+        if not seo.is_public(row):
+            continue
+        article = dict(row)
+        article['translated'] = seo.has_translation(row)
+        articles_list.append(article)
     return render_template('articles.html', articles=articles_list)
+
 
 @app.route('/article/<int:article_id>')
 def article_detail(article_id):
-    db = get_db()
-    cur = db.cursor()
-    cur.execute('SELECT * FROM articles WHERE id = ?', (article_id,))
-    article = cur.fetchone()
-    
+    article = get_db().execute('SELECT * FROM articles WHERE id = ?', (article_id,)).fetchone()
     if article is None:
-        return "Article not found", 404
-        
-    return render_template('article_detail.html', article=dict(article))
+        abort(404)
+    public = seo.is_public(article)
+    translated = public and seo.has_translation(article)
+    if g.lang == 'en' and not translated:
+        abort(404)
+    return render_template('article_detail.html', article=dict(article), noindex=not public,
+                           translated=translated, published=seo.publication_date(article['date']))
+
+
+# Separate endpoints let Frozen-Flask build both languages without query parameters.
+for endpoint in (*seo.BILINGUAL, 'article_detail'):
+    rule = next(app.url_map.iter_rules(endpoint))
+    app.add_url_rule('/en' + rule.rule, endpoint + '_en', app.view_functions[endpoint])
+
+
+@app.route('/robots.txt')
+def robots():
+    body = f"User-agent: *\nAllow: /\n\nSitemap: {seo.ORIGIN}/sitemap.xml\n"
+    return Response(body, mimetype='text/plain')
+
+
+@app.route('/sitemap.xml')
+def sitemap():
+    rows = get_db().execute('SELECT * FROM articles ORDER BY id DESC')
+    return Response(seo.sitemap(rows), mimetype='application/xml')
+
 
 @app.route('/api/articles.json')
 def api_articles():

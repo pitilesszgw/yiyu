@@ -36,8 +36,6 @@ def build():
         
         # Fix navigation links
         html_content = html_content.replace('href="/"', 'href="index.html"')
-        html_content = html_content.replace('href="/login"', 'href="login.html"')
-        html_content = html_content.replace('href="/register"', 'href="login.html"')
         html_content = html_content.replace('href="/dashboard"', 'href="dashboard.html"')
         html_content = html_content.replace('href="/pricing"', 'href="pricing.html"')
         html_content = html_content.replace('href="/tools"', 'href="tools.html"')
@@ -51,6 +49,7 @@ def build():
 
     def generate_page(route, template_name, output_name, **context):
         with app.test_request_context(route):
+            app.preprocess_request()
             output = render_template(template_name, **context)
             output = fix_links(output)
             with open(os.path.join(dist_dir, output_name), 'w', encoding='utf-8') as f:
@@ -59,7 +58,6 @@ def build():
 
     # 3. Generate Pages
     generate_page('/', 'index.html', 'index.html')
-    generate_page('/login', 'login.html', 'login.html')
     generate_page('/dashboard', 'dashboard.html', 'dashboard.html')
     generate_page('/pricing', 'pricing.html', 'pricing.html')
     generate_page('/tools', 'tools.html', 'tools.html')

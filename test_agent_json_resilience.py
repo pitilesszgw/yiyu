@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import agent
+from editorial import ArticleIndex, plan_topics
 
 
 def make_article_payload(**overrides):
@@ -38,6 +39,28 @@ class FakeMiniMaxClient:
 
 
 class AgentJsonResilienceTests(unittest.TestCase):
+    def test_rejects_repeated_or_untranslated_articles(self):
+        example = make_article_payload(content="核对平台与广告账户的实际充值记录。" * 40)
+        index = ArticleIndex([example])
+        fresh = make_article_payload(title="申请额度的流程", title_en="Limit changes",
+                                     content_en="Review a limit change.")
+        index.validate(fresh)
+        for changes in [
+            {"title": "TikTok，出海广告投放策略详解！"},
+            {"content_en": example["content_en"]},
+            {"content": example["content"] + "补充说明"},
+            {"content": "自动生成测试正文"},
+            {"content_en": fresh["content"]},
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                index.validate(dict(fresh, **changes))
+
+    def test_topic_priority_uses_coverage_and_optional_search_data(self):
+        rows = [{"title": "Google 批量充值", "views": 900000}]
+        self.assertNotIn("批量充值", plan_topics(rows, 3))
+        metrics = {"团队交接": {"impressions": 1500, "position": 12}}
+        self.assertEqual(plan_topics(rows, 1, metrics), ["团队交接"])
+
     def test_a_parses_json_wrapped_in_explanation_and_code_fence(self):
         wrapped_response = (
             "下面是按要求生成的内容，请查收。\n"
@@ -103,10 +126,13 @@ class AgentJsonResilienceTests(unittest.TestCase):
             FakeMiniMaxClient.responses = [
                 "这不是 JSON",
                 f"```json\n{json.dumps(make_article_payload(), ensure_ascii=False)}\n```",
+                json.dumps(make_article_payload(), ensure_ascii=False),  # duplicate in this batch
                 json.dumps(
                     make_article_payload(
                         title="Google Ads 账户风控实战",
                         title_en="Google Ads Account Risk Control",
+                        content="账户需要由运营同事逐一核对权限。",
+                        content_en="Check the permissions on each account.",
                         category_id="analysis",
                         seo_keywords=["google ads", "account safety", "appeal process"],
                     ),
@@ -116,6 +142,8 @@ class AgentJsonResilienceTests(unittest.TestCase):
                     make_article_payload(
                         title="Meta 广告素材测试框架",
                         title_en="Meta Creative Testing Framework",
+                        content="为每组素材记录测试时段和消耗。",
+                        content_en="Record spend and dates per creative.",
                         category_id="guide",
                     ),
                     ensure_ascii=False,
@@ -131,19 +159,22 @@ class AgentJsonResilienceTests(unittest.TestCase):
             ), patch.object(
                 agent.random,
                 "randint",
-                side_effect=[101, 11, 202, 22, 303, 33],
+                side_effect=[101, 202, 303],
             ), patch.object(agent.time, "sleep", return_value=None):
-                success_count = agent.generate_daily_articles()
+                new_ids = []
+                success_count = agent.generate_daily_articles(new_ids=new_ids)
 
             self.assertEqual(success_count, 3)
+            self.assertEqual(new_ids, [1, 2, 3])
 
             check_conn = sqlite3.connect(db_path)
             rows = check_conn.execute(
-                "SELECT title, category_id, seo_keywords FROM articles ORDER BY id"
+                "SELECT title, category_id, seo_keywords, views FROM articles ORDER BY id"
             ).fetchall()
             check_conn.close()
 
             self.assertEqual(len(rows), 3)
+            self.assertEqual([row[3] for row in rows], [0, 0, 0])
             self.assertEqual(rows[0][0], "TikTok 出海广告投放策略详解")
             self.assertEqual(rows[1][1], "insight")
             self.assertEqual(rows[1][2], "google ads,account safety,appeal process")

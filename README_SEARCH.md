@@ -1,0 +1,42 @@
+# 以渔数媒搜索收录与文章发布
+
+## 本地预览
+
+运行 `python3 search_tools.py` 只读分析本地文章库，列出下一批优先选题。该命令不会发布文章、向平台提交网址或调用生成模型。
+
+首页验证标记仅在配置后写入中文首页的 head。配置的是平台提供的公开 content 值。实际认证须在站长平台完成。使用域名 DNS 验证的站点可以继续沿用。
+
+## GitHub Actions 设置
+
+在站点归属和权限确认后，按需配置下列仓库变量。三个服务开关彼此独立，默认全部关闭。
+
+| Variables | 用途 |
+| --- | --- |
+| GOOGLE_SITE_VERIFICATION | Google 网址前缀资源的公开 HTML 验证值 |
+| BAIDU_SITE_VERIFICATION | 百度的公开 HTML 验证值 |
+| GSC_PROPERTY | 默认使用 `https://yiyufish.com/`，域名资源填 `sc-domain:yiyufish.com` |
+| GSC_SITEMAP_ENABLED | 设为 `true` 后在 Cloudflare 部署成功后查询地图状态。仅在未登记且正式地图可用时提交 |
+| GSC_METRICS_ENABLED | 设为 `true` 后在每日选题前读取 Google 网页搜索表现 |
+| BAIDU_PUSH_ENABLED | 设为 `true` 后在每日部署成功后推送本批新增中文文章 |
+| BAIDU_BATCH_LIMIT | 每批提交上限，默认 3。根据百度站点配额设置 |
+
+需要自动化时，将下列私密配置保存在 GitHub Actions Secrets 中。不要提交到 Git、写进站点文件或粘贴到对话中。
+
+- `GSC_SERVICE_ACCOUNT_JSON` 使用已启用 Search Console API 的服务账号 JSON。先在已验证的站点给该账号授予对应权限。仅做报告时可只开读取功能。
+- `BAIDU_PUSH_TOKEN` 使用百度搜索资源平台中对应正式站的普通收录 API 令牌。脚本只向百度 HTTPS 接口提交，不降级到 HTTP。
+
+## 收录与结果核对
+
+1. 发布后核对 [站点地图](https://yiyufish.com/sitemap.xml) 和 [robots.txt](https://yiyufish.com/robots.txt)。确认主域名下页面可访问，并在两个平台完成验证。
+2. 在 [Google Search Console](https://search.google.com/search-console/) 提交地图，或启用自动登记。已配置服务账号时，`python3 search_tools.py google-status` 只读查询，`python3 search_tools.py google-sync` 会在地图缺失时尝试登记。地图被接收后，仍应通过网址检查核实网页索引状态。
+3. 在 [百度搜索资源平台](https://ziyuan.baidu.com/linksubmit/index) 的普通收录中按可用权限提交地图或链接。每日任务保留 7 天的 `new-article-urls` 下载包。自动推送只处理已进入正式地图、返回 200 且规范地址一致的中文文章。遇到剩余配额为零会停止。需要补交时，对照日志只保留未接收网址，可手动提交或在已配置令牌的环境运行 `python3 search_tools.py baidu --file 待补交.txt`，文件每行一个完整网址。
+4. 站长平台的任务失败不会回滚已发布页面。检查 Actions 对应步骤的结果和日志，区分地图登记、链接接收和实际收录。
+
+## 选题和内容质量
+
+- 每批最多 3 篇，优先补齐多账户运营、充值调额、权限、卡片及对账等主题。以最近 12 篇、90 篇和历史标题覆盖情况排序，保留旧文及历史阅读数。新文章浏览量从 0 开始。
+- 启用 Google 数据后，按预设主题汇总截至 3 天前的 28 天查询数据，最多读取 25,000 行。展示达到 1,000 次的主题适度增加优先级，平均排名在第 11 至 20 位的主题额外加权。一个查询可匹配多个主题，汇总不可相加作为全站指标。原始查询不会发送给写作模型。未配置或读取失败时仅按本地内容覆盖选题。
+- 生成前提供同主题和近期标题。生成后核对中英文标题和正文，拒绝测试占位、正文重复、英文缺失和高度相似的改写。每篇最多尝试 3 次，整批均未通过时不启动发布。
+- 本地查看主题汇总可运行 `python3 search_tools.py metrics`，该命令需要已授权的服务账号。普通文章通过站点地图供 Google 发现。
+
+相关说明见 [Google 站点验证](https://support.google.com/webmasters/answer/9008080?hl=zh-Hans)、[站点地图提交](https://developers.google.com/webmaster-tools/v1/sitemaps/submit)、[搜索分析查询](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) 和 [百度普通收录说明](https://ziyuan.baidu.com/college/articleinfo?id=3076)。
