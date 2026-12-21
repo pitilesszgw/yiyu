@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN" x-data="siteState()" :lang="lang === 'zh' ? 'zh-CN' : 'en'">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+    
+
+<title x-text="t[lang].title">充值后余额少了一截？按资金流水顺序排查到账差异 - 以渔数媒</title>
+<meta name="description" content="充值申请、支付成功、平台入账和余额变动往往不是同一个金额。本文从异常现象出发，给出四个金额口径、五步排查顺序、差异是否可解释的判定规则，以及一套可复用的充值对账字段清单。" :content="t[lang].description">
+
+
+
+
+
+
+
+<link rel="canonical" href="https://yiyufish.com/article/690">
+
+<link rel="alternate" hreflang="zh-CN" href="https://yiyufish.com/article/690">
+<link rel="alternate" hreflang="en" href="https://yiyufish.com/en/article/690">
+<link rel="alternate" hreflang="x-default" href="https://yiyufish.com/article/690">
+
+
+
+
+
+
+
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "item": "https://yiyufish.com/", "name": "\u9996\u9875", "position": 1}, {"@type": "ListItem", "item": "https://yiyufish.com/articles", "name": "\u884c\u4e1a\u52a8\u6001", "position": 2}, {"@type": "ListItem", "item": "https://yiyufish.com/article/690", "name": "\u5145\u503c\u540e\u4f59\u989d\u5c11\u4e86\u4e00\u622a\uff1f\u6309\u8d44\u91d1\u6d41\u6c34\u987a\u5e8f\u6392\u67e5\u5230\u8d26\u5dee\u5f02", "position": 3}]}</script>
+
+
+
+
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "datePublished": "2026-12-22", "description": "\u5145\u503c\u7533\u8bf7\u3001\u652f\u4ed8\u6210\u529f\u3001\u5e73\u53f0\u5165\u8d26\u548c\u4f59\u989d\u53d8\u52a8\u5f80\u5f80\u4e0d\u662f\u540c\u4e00\u4e2a\u91d1\u989d\u3002\u672c\u6587\u4ece\u5f02\u5e38\u73b0\u8c61\u51fa\u53d1\uff0c\u7ed9\u51fa\u56db\u4e2a\u91d1\u989d\u53e3\u5f84\u3001\u4e94\u6b65\u6392\u67e5\u987a\u5e8f\u3001\u5dee\u5f02\u662f\u5426\u53ef\u89e3\u91ca\u7684\u5224\u5b9a\u89c4\u5219\uff0c\u4ee5\u53ca\u4e00\u5957\u53ef\u590d\u7528\u7684\u5145\u503c\u5bf9\u8d26\u5b57\u6bb5\u6e05\u5355\u3002", "headline": "\u5145\u503c\u540e\u4f59\u989d\u5c11\u4e86\u4e00\u622a\uff1f\u6309\u8d44\u91d1\u6d41\u6c34\u987a\u5e8f\u6392\u67e5\u5230\u8d26\u5dee\u5f02", "inLanguage": "zh-CN", "mainEntityOfPage": "https://yiyufish.com/article/690", "publisher": {"@type": "Organization", "name": "BRAVOTREE TECHNOLOGY LIMITED", "url": "https://yiyufish.com"}}</script>
+
+
+<meta name="theme-color" content="#020816">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="以渔数媒">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64 256x256" href="/static/favicon.ico?v=2">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/eyu.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+
+
+<link rel="stylesheet" href="/static/home/site.css">
+
+<link rel="stylesheet" href="/static/home/sections.css">
+
+<link rel="stylesheet" href="/static/home/articles.css">
+
+<script id="translations" type="application/json">{"en": {"about": "About us", "articles": "Insights", "back": "Back to top", "brand": "EyuAgency", "closeMenu": "Close menu", "companyNav": "Company and legal information", "contact": "Contact us", "copyright": "All rights reserved.", "description": "A recharge request, a successful payment, a platform posting, and a balance change are rarely the same number. This guide starts from the symptom, defines four amount views,...", "getStarted": "Bring all your ad accounts together.", "home": "Home", "language": "\u5207\u6362\u81f3\u4e2d\u6587", "menu": "Open menu", "nav": "Main navigation", "operator": "EyuAgency is operated by BRAVOTREE TECHNOLOGY LIMITED (\u5947\u6a39\u79d1\u6280\u6709\u9650\u516c\u53f8), registered in Hong Kong under company number 2972992. Our official website is yiyufish.com.", "page": {"categories": {"all": "All", "guide": "Ad Guide", "insight": "Insights", "news": "Official News", "other": "News", "update": "Updates"}, "copied": "Copied", "copyFailed": "Copy the link from the address bar", "empty": "No articles yet", "filter": "Article categories", "highlight": "Deep Insights", "link": "Copy link", "more": "Read more", "reads": "Reads", "returnList": "Back to Insights", "share": "Share this article", "subtitle": "Get the latest global ad account policies, traffic monetization strategies, and EyuAgency platform updates.", "title": "Industry News \u0026 "}, "pricing": "Pricing", "privacy": "Privacy policy", "product": "Product overview", "terms": "Terms of service", "title": "Recharge Shows Up Short? A Funds-Ledger Triage for Balance Mismatches - EyuAgency", "tools": "Tools", "videoTitle": "EyuAgency product tour", "viewPricing": "View pricing"}, "zh": {"about": "\u5173\u4e8e\u6211\u4eec", "articles": "\u884c\u4e1a\u52a8\u6001", "back": "\u56de\u5230\u9876\u90e8", "brand": "\u4ee5\u6e14\u6570\u5a92", "closeMenu": "\u6536\u8d77\u83dc\u5355", "companyNav": "\u516c\u53f8\u4e0e\u6cd5\u5f8b\u4fe1\u606f", "contact": "\u8054\u7cfb\u6211\u4eec", "copyright": "\u4fdd\u7559\u6240\u6709\u6743\u5229\u3002", "description": "\u5145\u503c\u7533\u8bf7\u3001\u652f\u4ed8\u6210\u529f\u3001\u5e73\u53f0\u5165\u8d26\u548c\u4f59\u989d\u53d8\u52a8\u5f80\u5f80\u4e0d\u662f\u540c\u4e00\u4e2a\u91d1\u989d\u3002\u672c\u6587\u4ece\u5f02\u5e38\u73b0\u8c61\u51fa\u53d1\uff0c\u7ed9\u51fa\u56db\u4e2a\u91d1\u989d\u53e3\u5f84\u3001\u4e94\u6b65\u6392\u67e5\u987a\u5e8f\u3001\u5dee\u5f02\u662f\u5426\u53ef\u89e3\u91ca\u7684\u5224\u5b9a\u89c4\u5219\uff0c\u4ee5\u53ca\u4e00\u5957\u53ef\u590d\u7528\u7684\u5145\u503c\u5bf9\u8d26\u5b57\u6bb5\u6e05\u5355\u3002", "getStarted": "\u628a\u6240\u6709\u5e7f\u544a\u8d26\u6237\uff0c\u653e\u8fdb\u4e00\u4e2a\u540e\u53f0\u3002", "home": "\u9996\u9875", "language": "Switch to English", "menu": "\u5c55\u5f00\u83dc\u5355", "nav": "\u4e3b\u5bfc\u822a", "operator": "\u4ee5\u6e14\u6570\u5a92\u7531 BRAVOTREE TECHNOLOGY LIMITED\uff08\u5947\u6a39\u79d1\u6280\u6709\u9650\u516c\u53f8\uff09\u8fd0\u8425\u3002\u9999\u6e2f\u516c\u53f8\u7f16\u53f7 2972992\u3002yiyufish.com \u4e3a\u672c\u516c\u53f8\u5b98\u65b9\u7f51\u7ad9\u3002", "page": {"categories": {"all": "\u5168\u90e8", "guide": "\u6295\u653e\u6307\u5357", "insight": "\u884c\u4e1a\u6d1e\u5bdf", "news": "\u5b98\u65b9\u516c\u544a", "other": "\u8d44\u8baf", "update": "\u4ea7\u54c1\u66f4\u65b0"}, "copied": "\u5df2\u590d\u5236", "copyFailed": "\u8bf7\u590d\u5236\u5730\u5740\u680f\u4e2d\u7684\u94fe\u63a5", "empty": "\u6682\u65e0\u6587\u7ae0", "filter": "\u6587\u7ae0\u5206\u7c7b", "highlight": "\u6df1\u5ea6\u6d1e\u5bdf", "link": "\u590d\u5236\u94fe\u63a5", "more": "\u9605\u8bfb\u5168\u6587", "reads": "\u9605\u8bfb", "returnList": "\u8fd4\u56de\u52a8\u6001\u5217\u8868", "share": "\u5206\u4eab\u8fd9\u7bc7\u6587\u7ae0", "subtitle": "\u83b7\u53d6\u6700\u65b0\u7684\u5168\u7403\u5e7f\u544a\u5f00\u6237\u653f\u7b56\u3001\u6d41\u91cf\u53d8\u73b0\u73a9\u6cd5\u4ee5\u53ca\u4ee5\u6e14\u5e73\u53f0\u7684\u6700\u65b0\u529f\u80fd\u53d1\u5e03\u3002", "title": "\u884c\u4e1a\u524d\u6cbf\u8d44\u8baf\u4e0e"}, "pricing": "\u4ea7\u54c1\u5b9a\u4ef7", "privacy": "\u9690\u79c1\u653f\u7b56", "product": "\u4ea7\u54c1\u4ecb\u7ecd", "terms": "\u670d\u52a1\u6761\u6b3e", "title": "\u5145\u503c\u540e\u4f59\u989d\u5c11\u4e86\u4e00\u622a\uff1f\u6309\u8d44\u91d1\u6d41\u6c34\u987a\u5e8f\u6392\u67e5\u5230\u8d26\u5dee\u5f02 - \u4ee5\u6e14\u6570\u5a92", "tools": "\u5b9e\u7528\u5de5\u5177", "videoTitle": "\u4ee5\u6e14\u6570\u5a92\u7cfb\u7edf\u4ecb\u7ecd", "viewPricing": "\u67e5\u770b\u4ea7\u54c1\u5b9a\u4ef7"}}</script>
+
+<script src="/static/home/site.js"></script>
+
+<script defer src="/static/home/article-views.js"></script>
+
+<script defer src="/static/vendor/alpine.min.js"></script>
+
+</head>
+<body id="home" data-localized-content class="section-page">
+    <header class="masthead" :class="{'open': menu}" @click.outside="menu = false"
+        @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) menu = false"
+        @keydown.escape.window="if (menu) { menu = false; $refs.menuButton.focus() }">
+    <div class="bar">
+        <a href="/" data-localized class="wordmark"><img src="/static/home/brands/eyu-white.svg" width="156" height="40" alt="以渔数媒" :alt="t[lang].brand"></a>
+        <nav id="main-nav" x-ref="nav" :aria-label="t[lang].nav" @click="menu = false">
+            
+            <a href="/" data-localized><span x-text="t[lang].home">首页</span></a>
+            
+            <a href="/product-intro" data-localized><span x-text="t[lang].product">产品介绍</span></a>
+            
+            <a href="/articles" data-localized aria-current="page"><span x-text="t[lang].articles">行业动态</span></a>
+            
+            <a href="/tools" data-localized><span x-text="t[lang].tools">实用工具</span></a>
+            
+            <a href="/pricing" data-localized><span x-text="t[lang].pricing">产品定价</span></a>
+            
+            <a class="mobile-contact" href="/contact"><span x-text="t[lang].contact">联系我们</span></a>
+        </nav>
+        <div class="controls">
+            <button type="button" class="language" :aria-label="t[lang].language" @click="toggleLang()" x-text="lang === 'zh' ? 'EN' : '中文'">EN</button>
+            <a href="/contact" class="contact"><span x-text="t[lang].contact">联系我们</span></a>
+            <button type="button" class="hamburger" x-ref="menuButton" aria-controls="main-nav"
+                    :aria-label="menu ? t[lang].closeMenu : t[lang].menu" :aria-expanded="menu" @click="menu = !menu; if (menu) $nextTick(() => $refs.nav.querySelector('a').focus())"></button>
+        </div>
+    </div>
+</header>
+<aside class="language-suggestion" x-cloak x-show="showLanguageSuggestion" aria-live="polite"
+       lang="en">
+    <span>You can browse this website in English.</span>
+    <button type="button" class="suggestion-accept" @click="toggleLang()">Switch to English</button>
+    <button type="button" class="suggestion-keep" lang="zh-CN"
+            @click="rememberLanguage(lang)">保持当前语言</button>
+</aside>
+    <main>
+        
+        
+<article class="section-wrap article-detail">
+    <a href="/articles" data-localized class="article-back"><span aria-hidden="true">←</span> <span x-text="t[lang].page.returnList">返回动态列表</span></a>
+    <header>
+        <span x-text="t[lang].page.categories.guide">投放指南</span>
+        <h1>充值后余额少了一截？按资金流水顺序排查到账差异</h1>
+        <div class="article-meta">
+    <time>2026-12-22</time>
+    <span>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span id="article-view-count" data-article-id="690" data-base-views="0">0</span>
+        <span x-text="t[lang].page.reads">阅读</span>
+    </span>
+</div>
+    </header>
+    
+<div class="article-image">
+    
+    <img src="https://picsum.photos/seed/yiyu239037885/800/500" width="800" height="500" alt="" loading="lazy" decoding="async"
+         onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+    <div hidden><svg class="art art-target" viewBox="0 0 620 300" aria-hidden="true" focusable="false">
+    <use href="/static/home/section-art.svg#target"/>
+</svg></div>
+    
+</div>
+    
+    <div class="prose"><p>财务在复核一笔充值记录时发现：客户提交的充值申请是 5,000 美元（示例），支付渠道显示扣款成功，但广告账户的可用余额只增加了 4,850 美元（示例）。运营说「少了 150」，财务说「流水里看不到这笔支出」。这类差异多数不是资金丢失，而是金额口径和时点没有对齐。下面按资金链路从支付方查到账户方。</p>
+<h2>先把四个金额放在同一张表上</h2>
+<p>在打开任何后台前，先把四个数字写下来，并标注币种和时间：申请金额、支付渠道实付金额、平台入账金额、账户余额变动金额。它们不是同一个口径——申请金额是工单里的数字，实付金额来自支付渠道，入账金额是平台确认收到的钱，余额变动则是账户可用额度的变化。四者之间任何一段都可能产生差异。</p>
+<p>示例：申请 5,000 USD，实付 5,000 USD，平台入账 4,900 USD，可用余额增加 4,850 USD（示例）。此时要先解释入账比实付少的 100，再解释余额比入账少的 50。</p>
+<h2>按资金链路排查的五个步骤</h2>
+<h3>第 1 步：核对币种与汇率</h3>
+<p>申请币种与账户币种不一致时，平台按结算汇率折算，差额通常不是整数。确认方法：在入账流水中找汇率字段，用实付金额乘汇率，与入账金额比对。示例：差额 50 USD 可由汇率折算解释，需要保留当笔汇率记录。</p>
+<h3>第 2 步：看清余额构成，不只看总额</h3>
+<p>有些平台的充值先进入预付款或授信，可用余额只展示可消耗部分，另有冻结、预留或待分配金额。确认方法：查账户余额构成字段（现金余额、信用额度、冻结金额、可消耗余额）。如果入账金额等于实付，但可用余额偏小，差异在口径，不在入账。</p>
+<h3>第 3 步：查拆分入账与在途</h3>
+<p>支付渠道的单笔限额可能把一笔充值拆成两笔，第二笔尚未入账；也可能支付成功但平台入账时间为 T+1。确认方法：用支付流水号查关联的全部入账记录，加总后与实付比对。示例：3,000 USD 与 2,000 USD 两笔入账，第二笔次日到账（示例）。</p>
+<h3>第 4 步：查串户、调账与冲抵</h3>
+<p>同一客户管理多个账户时，充值可能被匹配到另一个账户；人工调额工单、账户间转账、退款冲抵也会改变余额。确认方法：按账户维度导出全部流水，包含调账和转账类型，看是否有同金额的转出或转入。不要只查「充值」一类流水。</p>
+<h3>第 5 步：查手续费、税费与退款</h3>
+<p>跨境支付通道费、平台服务费、汇兑损益，以及部分退款或拒付，都会让到账金额小于实付。确认方法：核对支付渠道的扣款明细和费用单。示例：100 USD 通道手续费加 50 USD 汇差，合计 150 USD（示例）。</p>
+<h2>什么算「已解释」，什么必须升级</h2>
+<p>把每一步找到的差异项列出来，加总后与总差额比对。能对到 0，且每一项都有凭证（费用单、汇率记录、入账流水号），可以判定为已解释；对不到 0，或只有口头说明，判定为异常并升级，不要先手工调平余额。</p>
+<table>
+<thead>
+<tr>
+<th>差异项</th>
+<th>金额（示例）</th>
+<th>凭证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>支付通道手续费</td>
+<td>100 USD</td>
+<td>渠道费用单</td>
+</tr>
+<tr>
+<td>汇率折算差</td>
+<td>50 USD</td>
+<td>入账流水汇率</td>
+</tr>
+<tr>
+<td>合计</td>
+<td>150 USD</td>
+<td>与总差额一致</td>
+</tr>
+</tbody>
+</table>
+<p>手工加款做平会留下第二笔无法归因的差异，下一轮对账更难查。确认结果要回写到充值申请单：排查人、排查时间、结论、凭证编号。</p>
+<h2>可复用的充值对账字段清单</h2>
+<ul>
+<li>充值申请单号、客户 ID、账户 ID、平台</li>
+<li>支付渠道流水号、支付时间、支付币种、实付金额</li>
+<li>结算汇率、平台入账流水号、入账时间、入账币种、入账金额</li>
+<li>余额变动前、余额变动后、变动类型（入账、调账、转出、退款）</li>
+<li>差异金额、差异类型、凭证编号、排查人、结论</li>
+</ul>
+<p>把这组字段设为充值单的必填项，余额预警才能追到具体流水。EyuAgency 在服务出海企业的资金流水场景里，建议先用同一套字段把差异固定下来，再讨论流程优化。</p></div>
+    <div class="article-share" x-data="{status: 'link'}">
+        <span x-text="t[lang].page.share">分享这篇文章</span>
+        <a :href="'https://twitter.com/intent/tweet?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">X</a>
+        <a :href="'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <button type="button" aria-live="polite" x-text="t[lang].page[status]"
+                @click="status = await copyArticleLink()"
+                @blur="status = 'link'">复制链接</button>
+    </div>
+</article>
+
+    </main>
+    
+        <footer class="wrap">
+    <a href="/" data-localized class="wordmark"><img src="/static/home/brands/eyu-white.svg" width="156" height="40" alt="以渔数媒" :alt="t[lang].brand"></a>
+    <a href="/product-intro" data-localized><span x-text="t[lang].product">产品介绍</span></a><a href="/articles" data-localized><span x-text="t[lang].articles">行业动态</span></a><a href="/tools" data-localized><span x-text="t[lang].tools">实用工具</span></a><a href="/pricing" data-localized><span x-text="t[lang].pricing">产品定价</span></a>
+    <a href="#home" class="back" :aria-label="t[lang].back">↑</a>
+    <div class="company-info">
+        <nav :aria-label="t[lang].companyNav">
+            
+            <a href="/about"><span x-text="t[lang].about">关于我们</span></a>
+            
+            <a href="/contact"><span x-text="t[lang].contact">联系我们</span></a>
+            
+            <a href="/privacy"><span x-text="t[lang].privacy">隐私政策</span></a>
+            
+            <a href="/terms"><span x-text="t[lang].terms">服务条款</span></a>
+            
+            <a href="mailto:admin@yiyufish.com">admin@yiyufish.com</a>
+        </nav>
+        <p><span x-text="t[lang].operator">以渔数媒由 BRAVOTREE TECHNOLOGY LIMITED（奇樹科技有限公司）运营。香港公司编号 2972992。yiyufish.com 为本公司官方网站。</span></p>
+        <p>&copy; 2026 BRAVOTREE TECHNOLOGY LIMITED. <span x-text="t[lang].copyright">保留所有权利。</span></p>
+    </div>
+</footer>
+    
+    
+</body>
+</html>
