@@ -89,6 +89,11 @@ def google_verification():
     return send_from_directory(app.static_folder, 'google874ee59ae72b9946.html', mimetype='text/html')
 
 
+@app.route('/baidu_verify_codeva-MS7CFWsBdM.html')
+def baidu_verification():
+    return send_from_directory(app.static_folder, 'baidu_verify_codeva-MS7CFWsBdM.html', mimetype='text/html')
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(app.static_folder, 'favicon.ico', mimetype='image/x-icon')

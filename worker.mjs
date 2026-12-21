@@ -79,14 +79,18 @@ export async function submitLead(request) {
   }
 }
 
+const verificationPaths = new Set([
+  "/google874ee59ae72b9946.html",
+  "/baidu_verify_codeva-MS7CFWsBdM.html",
+]);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/lead") return submitLead(request);
     // Fetch the asset internally without Cloudflare's public .html redirect.
-    const verification = "/google874ee59ae72b9946.html";
-    if ((url.pathname === verification || url.pathname === "/static" + verification)
-        && ["GET", "HEAD"].includes(request.method)) {
+    const verification = url.pathname.replace(/^\/static\//, "/");
+    if (verificationPaths.has(verification) && ["GET", "HEAD"].includes(request.method)) {
       url.pathname = verification.slice(0, -".html".length);
       return env.ASSETS.fetch(new Request(url, request));
     }

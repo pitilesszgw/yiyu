@@ -164,27 +164,28 @@ test("cross-origin and unsupported requests are rejected", async (t) => {
   assert.equal(mock.mock.callCount(), 0);
 });
 
-test("Google verification returns the original file without a public redirect", async () => {
-  const file = "google874ee59ae72b9946.html";
-  const original = readFileSync(new URL("./static/" + file, import.meta.url), "utf8");
-  const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
-  for (const path of ["/" + file, "/static/" + file]) {
-    assert.ok(config.assets.run_worker_first.includes(path));
-    for (const method of ["GET", "HEAD"]) {
-      const request = new Request("https://yiyufish.com" + path, { method });
-      const response = await worker.fetch(request, {
-        ASSETS: { fetch: async (asset) => {
-          assert.equal(new URL(asset.url).pathname, "/google874ee59ae72b9946");
-          assert.equal(asset.method, method);
-          return new Response(method === "HEAD" ? null : original);
-        } },
-      });
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("location"), null);
-      assert.equal(await response.text(), method === "HEAD" ? "" : original);
+for (const file of ["google874ee59ae72b9946.html", "baidu_verify_codeva-MS7CFWsBdM.html"]) {
+  test(`Verification file ${file} returns the original content without redirecting`, async () => {
+    const original = readFileSync(new URL("./static/" + file, import.meta.url), "utf8");
+    const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
+    for (const path of ["/" + file, "/static/" + file]) {
+      assert.ok(config.assets.run_worker_first.includes(path));
+      for (const method of ["GET", "HEAD"]) {
+        const request = new Request("https://yiyufish.com" + path, { method });
+        const response = await worker.fetch(request, {
+          ASSETS: { fetch: async (asset) => {
+            assert.equal(new URL(asset.url).pathname, "/" + file.slice(0, -".html".length));
+            assert.equal(asset.method, method);
+            return new Response(method === "HEAD" ? null : original);
+          } },
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("location"), null);
+        assert.equal(await response.text(), method === "HEAD" ? "" : original);
+      }
     }
-  }
-});
+  });
+}
 
 test("www pages redirect to the canonical host with their path and query intact", async () => {
   for (const method of ["GET", "HEAD"]) {
