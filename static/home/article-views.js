@@ -75,6 +75,8 @@ async function copyArticleLink() {
     }
 }
 
-// A detail view is counted once. The list only reads counts.
-if (document.getElementById('article-view-count')) incrementArticleView();
-else syncArticleViews();
+// Only count the final language page, even if navigation is still pending.
+if (!document.documentElement.hasAttribute('data-language-redirect')) {
+    if (document.getElementById('article-view-count')) incrementArticleView();
+    else syncArticleViews();
+}

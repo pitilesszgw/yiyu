@@ -293,7 +293,7 @@ class AgentJsonResilienceTests(unittest.TestCase):
             ), patch.object(
                 agent.random,
                 "randint",
-                side_effect=[101, 202, 303],
+                return_value=101,  # Force collisions within the same batch.
             ), patch.object(agent.time, "sleep", return_value=None):
                 new_ids = []
                 success_count = agent.generate_daily_articles(new_ids=new_ids)
@@ -303,11 +303,12 @@ class AgentJsonResilienceTests(unittest.TestCase):
 
             check_conn = sqlite3.connect(db_path)
             rows = check_conn.execute(
-                "SELECT title, category_id, seo_keywords, views, content, content_en FROM articles ORDER BY id"
+                "SELECT title, category_id, seo_keywords, views, content, content_en, image FROM articles ORDER BY id"
             ).fetchall()
             check_conn.close()
 
             self.assertEqual(len(rows), 3)
+            self.assertEqual(len({row[6] for row in rows}), 3)
             self.assertEqual([row[3] for row in rows], [0, 0, 0])
             self.assertEqual(rows[0][0], product["title"])
             self.assertIn("](/product-intro)", rows[0][4])

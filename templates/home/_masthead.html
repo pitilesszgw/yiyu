@@ -1,4 +1,4 @@
-{% from 'home/_common.html' import contact, links, wordmark, nav_label -%}
+{% from 'home/_common.html' import contact, links, wordmark, nav_label, language_prompt -%}
 <header class="masthead" :class="{'open': menu}" @click.outside="menu = false"
         @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) menu = false"
         @keydown.escape.window="if (menu) { menu = false; $refs.menuButton.focus() }">
@@ -17,4 +17,12 @@
                     :aria-label="menu ? t[lang].closeMenu : t[lang].menu" :aria-expanded="menu" @click="menu = !menu; if (menu) $nextTick(() => $refs.nav.querySelector('a').focus())"></button>
         </div>
     </div>
-</header>
+</header>{% if translated|default(true) and not noindex %}
+{% set suggested = 'zh' if g.lang == 'en' else 'en' -%}
+<aside class="language-suggestion" x-cloak x-show="showLanguageSuggestion" aria-live="polite"
+       lang="{{ 'zh-CN' if suggested == 'zh' else 'en' }}">
+    <span>{{ language_prompt[suggested].message }}</span>
+    <button type="button" class="suggestion-accept" @click="toggleLang()">{{ language_prompt[suggested].accept }}</button>
+    <button type="button" class="suggestion-keep" lang="{{ 'en' if g.lang == 'en' else 'zh-CN' }}"
+            @click="rememberLanguage(lang)">{{ language_prompt[g.lang].keep }}</button>
+</aside>{% endif %}

@@ -281,7 +281,12 @@ def generate_daily_articles(performance=None, new_ids=None):
     client = DogTokenClient()
     conn = get_db_connection()
     c = conn.cursor()
-    history = [r for r in c.execute("SELECT * FROM articles ORDER BY id DESC") if is_public(r)]
+    history = []
+    used_images = set()
+    for row in c.execute("SELECT * FROM articles ORDER BY id DESC"):
+        used_images.add(row["image"])
+        if is_public(row):
+            history.append(row)
     index = ArticleIndex(history)
     slots = daily_candidates(history, performance)
 
@@ -297,8 +302,9 @@ def generate_daily_articles(performance=None, new_ids=None):
                 topic = backup
                 article_data = generate_article(client, topic, history, index, attempts=1)
 
-            seed = random.randint(100, 9999)
-            image_url = f"https://picsum.photos/seed/yiyu{seed}/800/500"
+            seed = random.randint(100, 999_999_999)
+            while (image_url := f"https://picsum.photos/seed/yiyu{seed}/800/500") in used_images:
+                seed += 1
             date_str = beijing_now().strftime("%Y-%m-%d")
             views = 0
 
@@ -325,6 +331,7 @@ def generate_daily_articles(performance=None, new_ids=None):
                 ),
             )
 
+            used_images.add(image_url)
             if new_ids is not None:
                 new_ids.append(c.lastrowid)
             index.add(article_data)
