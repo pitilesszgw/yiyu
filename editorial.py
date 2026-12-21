@@ -2,11 +2,12 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 
 import seo
 
 # Match specific intents, not broad platform names shared by almost every article.
-TOPICS = {
+INDUSTRY_TOPICS = {
     '跨平台账户管理': ('多平台|跨平台|cross.platform|multi.platform', 'Google、Meta、TikTok 账户怎样统一编号、分组和核对消耗'),
     '批量充值': ('批量充值|批量充款|bulk top.up|batch top.up', '一批充值部分到账时，怎样逐笔核对账户与工单'),
     '账户调额': ('调额|额度调整|额度变更|limit change|adjust.*limit', '调整账户额度时如何区分账户余额、卡片额度和申请金额'),
@@ -24,29 +25,95 @@ TOPICS = {
     '财务对账': ('对账|reconcil', '如何将广告消耗、客户付款和发票逐项匹配'),
 }
 
+# Search intent and an English equivalent, not claims about product capabilities.
+PRODUCT_TOPICS = {
+    '海外广告账户管理系统': ('global ad account management software', '出海团队如何验收多平台账户的集中管理能力'),
+    'Facebook广告账户管理系统': ('Facebook ad account management software', '代理团队如何核对不同客户的资产归属和授权范围'),
+    'Google广告账户管理系统': ('Google Ads account management software', '投放负责人如何跨账户核对预算、消耗和结算周期'),
+    'TikTok广告账户管理系统': ('TikTok ad account management software', '短视频投放团队如何按市场分配账户并跟踪预算'),
+    '出海广告代理商管理系统': ('global ad agency management software', '代理商如何串联客户开户、交付、对账和权限交接'),
+    '海外广告账户管理SaaS': ('SaaS for global ad account management', '企业如何评估席位、数据迁移成本与退出方案'),
+}
+SOLUTION_TOPICS = {
+    '广告代理商ERP系统': ('ERP for advertising agencies', '代理商如何划分业务系统与财务软件的职责和数据边界'),
+    '广告账户批量充值系统': ('bulk ad account funding', '运营团队如何核验批量充值中的部分失败与重复申请'),
+    '海外广告资金管理系统': ('global ad spend management', '财务如何追踪跨币种资金从付款到实际消耗的差异'),
+    '广告账户自动充值系统': ('automatic ad account top-ups', '投放团队评估自动充值前要验证哪些限额、审批与停用条件'),
+    '广告代理商财务对账系统': ('ad agency reconciliation software', '代理商财务如何按客户匹配消耗、发票与退款'),
+    '多渠道广告数据管理平台': ('cross-channel ad reporting', '投放管理人员如何验证时区、归因窗口与汇总口径'),
+    '广告账户余额监控系统': ('ad account balance monitoring', '运营团队如何评估预警阈值与异常升级流程'),
+    '海外广告虚拟卡管理平台': ('virtual cards for global advertising', '资金管理人员如何核验换卡、扣款、退款和交易归属'),
+}
+COMMERCIAL_TOPICS = {**PRODUCT_TOPICS, **SOLUTION_TOPICS}
+TOPICS = {**COMMERCIAL_TOPICS, **INDUSTRY_TOPICS}
+TOPIC_GROUPS = (PRODUCT_TOPICS, SOLUTION_TOPICS, INDUSTRY_TOPICS)
 
-def matches(topic, text):
-    return re.search(TOPICS[topic][0], text, re.I) is not None
+
+def normalized(text):
+    text = re.sub(r'<[^>]+>', '', text or '')
+    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
 
 
-def plan_topics(history, count, performance=None):
+COMMERCIAL_TERMS = {
+    name: (normalized(name), normalized(english))
+    for name, (english, _) in COMMERCIAL_TOPICS.items()
+}
+
+
+def matching_topics(text):
+    value = normalized(text)
+    for topic, terms in COMMERCIAL_TERMS.items():
+        if any(term in value for term in terms):
+            yield topic
+    for topic, (pattern, _) in INDUSTRY_TOPICS.items():
+        if topic in text or re.search(pattern, text, re.I):
+            yield topic
+
+
+@lru_cache(maxsize=4096)
+def _title_topics(title):
+    return tuple(matching_topics(title))
+
+
+def article_topics(row):
+    # New rows put the chosen topic first. Older archives may only have a title.
+    keywords = row['seo_keywords'] if 'seo_keywords' in row.keys() else ''
+    first = re.split('[,，]', keywords or '', maxsplit=1)[0].strip()
+    if first in TOPICS:
+        return (first,)
+    return _title_topics(row['title'])
+
+
+def plan_topics(history, count, performance=None, topics=INDUSTRY_TOPICS):
     """History is newest first. Prefer neglected topics and avoid recent repeats."""
+    coverage = {topic: [] for topic in topics}
+    for i, row in enumerate(history):
+        for topic in article_topics(row):
+            if topic in coverage:
+                coverage[topic].append(i)
+
     def priority(topic):
-        hits = [i for i, row in enumerate(history) if matches(topic, row['title'])]
+        hits = coverage[topic]
         metrics = (performance or {}).get(topic, {})
         # Use a bounded boost only for topics with a substantial search sample.
         impressions = metrics.get('impressions', 0)
         boost = 0
         if impressions >= 1000:
             boost = 2 if 10 < metrics.get('position', 0) <= 20 else 1
-        return (sum(i < 12 for i in hits), sum(i < 90 for i in hits) - boost, len(hits))
+        return (sum(i < 12 for i in hits), sum(i < 90 for i in hits) - boost,
+                len(hits), -hits[0] if hits else -len(history))
 
-    return sorted(TOPICS, key=priority)[:count]
+    return sorted(topics, key=priority)[:count]
 
 
-def normalized(text):
-    text = re.sub(r'<[^>]+>', '', text or '')
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
+def daily_candidates(history, performance=None):
+    """One primary and one fallback per slot, ordered P0, P1, industry."""
+    return [plan_topics(history, 2, performance, group) for group in TOPIC_GROUPS]
+
+
+def normalized_body(text):
+    # A generated recommendation must not make a duplicate body look new.
+    return normalized(re.sub(r'\n\n\[[^\n]*\]\(/(?:en/)?(?:pricing|product-intro)\)\s*$', '', text or ''))
 
 
 class ArticleIndex:
@@ -60,14 +127,14 @@ class ArticleIndex:
     def add(self, row):
         for suffix in ('', '_en'):
             self.titles.add(normalized(row['title' + suffix]))
-            self.bodies.append(normalized(row['content' + suffix]))
+            self.bodies.append(normalized_body(row['content' + suffix]))
 
     def validate(self, row):
         if not seo.is_public(row) or not seo.has_translation(row):
             raise ValueError('正文含测试占位内容或英文翻译不完整')
         for suffix in ('', '_en'):
             title = normalized(row['title' + suffix])
-            body = normalized(row['content' + suffix])
+            body = normalized_body(row['content' + suffix])
             if not title or title in self.titles:
                 raise ValueError('标题为空或与已有文章重复')
             if not body or body in self.bodies:

@@ -9,13 +9,16 @@ from datetime import datetime, timedelta, timezone
 # Add the current directory to sys.path so we can import local helpers.
 sys.path.append(os.path.dirname(__file__))
 from db import get_db_connection
-from editorial import ArticleIndex, TOPICS, matches, plan_topics
+from editorial import (
+    ArticleIndex, COMMERCIAL_TERMS, COMMERCIAL_TOPICS, TOPICS, TOPIC_GROUPS,
+    article_topics, daily_candidates, normalized,
+)
 from seo import is_public
 from brand import BRAND
 from dogtoken import DogTokenClient, GenerationBlocked
 
 
-DAILY_ARTICLE_COUNT = 3
+DAILY_ARTICLE_COUNT = len(TOPIC_GROUPS)
 VALID_CATEGORY_IDS = {"news", "insight", "guide", "update"}
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -28,13 +31,67 @@ ARTICLE_FORMATS = [
     "观点评论：先给明确结论，再用少量事实和运营经验支撑",
 ]
 
+# Rotate by prior coverage of this keyword, even across independent CI runs.
+COMMERCIAL_FORMATS = [
+    ("产品选型：从采购方需求列出筛选条件、演示问题和淘汰标准", "product-intro"),
+    ("系统对比：用相同指标比较表格和专用系统的适用边界", "product-intro"),
+    ("采购指南：列出试用、验收、签约前需要核实的事项", "pricing"),
+    ("成本分析：拆分席位、迁移、培训和维护成本，提供估算公式", "pricing"),
+    ("场景解决方案：围绕一个具体业务瓶颈，给出处理和验证步骤", "product-intro"),
+    ("功能解析：围绕一个关键动作，列出输入、结果和异常分支", "product-intro"),
+    ("采购问答：回答选购时关于方案、用量和预算的实际疑问", "pricing"),
+    ("操作指南：用可复现的试用步骤组织一份验收清单", "product-intro"),
+    ("业务痛点：追溯一个运营问题的成因，比较几种改进方案", "product-intro"),
+]
+RELATED_LINKS = {
+    "product-intro": {
+        "zh": f"[查看{BRAND['zh']}的多平台账户管理演示](/product-intro)",
+        "en": f"[Explore the {BRAND['en']} ad account management demo](/en/product-intro)",
+    },
+    "pricing": {
+        "zh": f"[对比{BRAND['zh']}的方案与定价](/pricing)",
+        "en": f"[Compare {BRAND['en']} plans and pricing](/en/pricing)",
+    },
+}
+
+
+def commercial_format(topic, history):
+    coverage = sum(topic in article_topics(row) for row in history)
+    offset = list(COMMERCIAL_TOPICS).index(topic)
+    return COMMERCIAL_FORMATS[(coverage + offset) % len(COMMERCIAL_FORMATS)]
+
+
+def prepare_commercial_article(article, topic):
+    english = COMMERCIAL_TOPICS[topic][0]
+    if any(normalized(topic) not in normalized(article[field]) for field in ("title", "summary", "content")):
+        raise ValueError(f"中文标题、摘要和正文都需自然包含「{topic}」")
+    if not any(normalized(english) in normalized(article[field]) for field in ("title_en", "summary_en")):
+        raise ValueError(f"英文标题或摘要需包含「{english}」")
+
+    terms = {}
+    for term in re.split(r"[,，;；、\n]", article["seo_keywords"]):
+        key = normalized(term)
+        if key and key not in COMMERCIAL_TERMS[topic]:
+            terms.setdefault(key, term.strip())
+    if not 3 <= len(terms) <= 5:
+        raise ValueError("请单独提供 3 至 5 个互不重复的长尾关键词")
+    article["seo_keywords"] = ",".join([topic, english, *terms.values()])
+    for suffix in ("", "_en"):
+        text = "\n".join(article[field + suffix] for field in ("title", "summary", "content"))
+        if re.search(r"以渔|EyuAgency|yiyufish\.com|https?://|\]\(|<a\b", text, re.I):
+            raise ValueError("请使用中立的采购视角，不提本站品牌或添加链接")
+
+
+class ArticleRejected(RuntimeError):
+    """Only editorial failures can be retried with a different topic."""
+
 
 def beijing_now():
     return datetime.now(BEIJING_TZ)
 
 
 def editorial_context(history, topic):
-    related = [r['title'] for r in history if matches(topic, r['title'])]
+    related = [r['title'] for r in history if topic in article_topics(r)]
     recent = list(dict.fromkeys(related[:6] + [r['title'] for r in history[:12]]))
     return (
         f"聚焦{topic}，主要读者是同时管理多个平台、客户和广告账户的运营负责人或财务。"
@@ -43,10 +100,22 @@ def editorial_context(history, topic):
     )
 
 
-def generate_article(client, topic, seo_context, article_format, index=None):
+def generate_article(client, topic, history, index, attempts):
     """
     Generate one medium-length SEO article with a varied editorial structure.
     """
+    seo_context = editorial_context(history, topic)
+    if topic in COMMERCIAL_TOPICS:
+        article_format, link = commercial_format(topic, history)
+        seo_context += f"""
+核心关键词「{topic}」须自然出现在中文标题、摘要和正文中。英文对应词
+「{COMMERCIAL_TOPICS[topic][0]}」须用于英文标题或摘要，英文正文自然覆盖同一搜索意图。
+seo_keywords 只填写 3 至 5 个相关中文长尾搜索词，不含上述两个核心词，由程序统一补入。
+这是行业采购需求，不代表本站提供该系统或功能。以买方视角说明如何核验能力和限制，
+不提本站品牌，不写厂商报价、接入承诺或未经证实的产品能力，不添加链接。"""
+    else:
+        article_format = random.choice(ARTICLE_FORMATS)
+        seo_context += f"\n标题应明确体现「{topic}」这一行业主题。"
     system_prompt = f"""
 你是“{BRAND['zh']}”的内容编辑、海外广告投放顾问和 SEO 优化师。
 {BRAND['zh']}服务出海企业，核心场景包括海外广告账户开户、充值、余额预警、多账户管理、广告素材投放、财务对账与投放风控。
@@ -82,12 +151,12 @@ def generate_article(client, topic, seo_context, article_format, index=None):
 """
 
     user_prompt = (
-        f"请以“{topic}”为主题或灵感，生成一篇适合以渔官网发布的 SEO 文章。"
+        f"请围绕“{TOPICS[topic][1]}”生成一篇适合以渔官网发布的 SEO 文章。"
         f"文章形式必须体现：{article_format}。"
     )
 
     last_error = None
-    for attempt in range(1, 4):
+    for attempt in range(1, attempts + 1):
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -111,13 +180,19 @@ def generate_article(client, topic, seo_context, article_format, index=None):
         response_text = client.text_chat(messages)
         try:
             article = _parse_article_response(response_text)
-            if index is not None:
-                index.validate(article)
+            index.validate(article)
+            if topic in COMMERCIAL_TOPICS:
+                prepare_commercial_article(article, topic)
+                article["content"] += "\n\n" + RELATED_LINKS[link]["zh"]
+                article["content_en"] += "\n\n" + RELATED_LINKS[link]["en"]
+            else:
+                terms = re.split(r"[,，]", article["seo_keywords"])
+                article["seo_keywords"] = ",".join(dict.fromkeys([topic, *(t.strip() for t in terms if t.strip())]))
             return article
         except (ValueError, TypeError, AttributeError) as exc:
             last_error = exc
 
-    raise RuntimeError(f"文章解析或质量检查连续 3 次未通过：{last_error}") from last_error
+    raise ArticleRejected(f"文章解析或质量检查连续 {attempts} 次未通过：{last_error}") from last_error
 
 
 def _strip_code_fence(text: str) -> str:
@@ -208,16 +283,19 @@ def generate_daily_articles(performance=None, new_ids=None):
     c = conn.cursor()
     history = [r for r in c.execute("SELECT * FROM articles ORDER BY id DESC") if is_public(r)]
     index = ArticleIndex(history)
-    daily_topics = plan_topics(history, DAILY_ARTICLE_COUNT, performance)
-    daily_formats = random.sample(ARTICLE_FORMATS, DAILY_ARTICLE_COUNT)
+    slots = daily_candidates(history, performance)
 
     success_count = 0
-    for i, (topic, article_format) in enumerate(zip(daily_topics, daily_formats)):
+    for i, (topic, backup) in enumerate(slots):
         print(f"\n正在生成第 {i + 1}/{DAILY_ARTICLE_COUNT} 篇文章，选题「{topic}」")
         try:
-            article_data = generate_article(
-                client, TOPICS[topic][1], editorial_context(history, topic), article_format, index
-            )
+            # Reserve the last of three editorial attempts for a same-group fallback.
+            try:
+                article_data = generate_article(client, topic, history, index, attempts=2)
+            except ArticleRejected as exc:
+                print(f"主题「{topic}」{exc}，改用备选「{backup}」")
+                topic = backup
+                article_data = generate_article(client, topic, history, index, attempts=1)
 
             seed = random.randint(100, 9999)
             image_url = f"https://picsum.photos/seed/yiyu{seed}/800/500"

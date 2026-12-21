@@ -7,7 +7,10 @@ from unittest.mock import Mock, patch
 
 import agent
 import dogtoken
-from editorial import ArticleIndex, plan_topics
+import search_tools
+from editorial import (
+    ArticleIndex, COMMERCIAL_TOPICS, TOPICS, TOPIC_GROUPS, article_topics, daily_candidates, plan_topics,
+)
 
 
 def make_article_payload(**overrides):
@@ -23,6 +26,18 @@ def make_article_payload(**overrides):
     }
     payload.update(overrides)
     return payload
+
+
+def commercial_payload(topic, **overrides):
+    english = COMMERCIAL_TOPICS[topic][0]
+    fields = dict(
+        title=f"{topic}如何选型？", title_en=f"How to choose {english}",
+        summary=f"试用{topic}前要核实的事项。",
+        content=f"## 验收标准\n\n评估{topic}时，请先核对权限。",
+        content_en=f"## Testing\n\nVerify access controls when evaluating {english}.",
+        category_id="analysis", seo_keywords=["交接清单", "多账户权限验证", "预算管理流程"],
+    )
+    return make_article_payload(**{**fields, **overrides})
 
 
 class FakeDogTokenClient:
@@ -113,6 +128,86 @@ class AgentJsonResilienceTests(unittest.TestCase):
         metrics = {"团队交接": {"impressions": 1500, "position": 12}}
         self.assertEqual(plan_topics(rows, 1, metrics), ["团队交接"])
 
+    def test_monthly_rotation_and_format_diversity(self):
+        history, seen, previous = [], set(), set()
+        formats = {}
+        self.assertEqual([len(group) for group in TOPIC_GROUPS], [6, 8, 15])
+        for day in range(30):
+            slots = daily_candidates(history)
+            self.assertEqual(len(slots), 3)
+            today = set()
+            for group, (topic, backup) in zip(TOPIC_GROUPS, slots):
+                self.assertIn(topic, group)
+                self.assertIn(backup, group)
+                self.assertNotEqual(topic, backup)
+                if topic in COMMERCIAL_TOPICS:
+                    style, _ = agent.commercial_format(topic, history)
+                    self.assertNotEqual(formats.get(topic), style)
+                    formats[topic] = style
+                today.add(topic)
+                row = {"title": f"第{day}天如何对账", "seo_keywords": topic + ",其他关键词"}
+                self.assertEqual(article_topics(row), (topic,))
+                history.insert(0, row)
+            self.assertTrue(today.isdisjoint(previous))
+            previous = today
+            seen.update(today)
+        self.assertEqual(seen, set(TOPICS))
+        self.assertEqual(article_topics({"title": "客户管理要点", "seo_keywords": None}), ("客户管理",))
+
+    def test_bilingual_search_metrics_boost_within_group(self):
+        session = Mock()
+        response = session.post.return_value
+        response.status_code = 200
+        response.json.return_value = {"rows": [
+            {"keys": [query], "impressions": 1100, "clicks": 12, "position": 15}
+            for query in ("Google 广告账户管理系统怎么选", "Ad Account Balance Monitoring")
+        ]}
+        metrics = search_tools.topic_metrics(session)
+        slots = daily_candidates([], metrics)
+        self.assertEqual([s[0] for s in slots[:2]], ["Google广告账户管理系统", "广告账户余额监控系统"])
+        rows = [{"title": "Google 广告账户管理系统怎么选"}]
+        self.assertNotEqual(daily_candidates(rows, metrics)[0][0], slots[0][0])
+
+    def test_commercial_keywords_and_brand_checks(self):
+        topic = "广告账户自动充值系统"
+        for changes in [
+            {"title": "核实预算"}, {"summary": "缺少关键词"}, {"content": "内容跑题"},
+            {"title_en": "A buyer's guide"}, {"seo_keywords": "选型,选型,验收"},
+            {"content": f"以渔数媒支持{topic}。"},
+            {"content_en": "[See pricing](/other)"},
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                payload = agent._normalize_article_data(commercial_payload(topic, **changes))
+                agent.prepare_commercial_article(payload, topic)
+
+    def test_commercial_output_and_duplicate_body_across_different_links(self):
+        for topic, (english, _) in COMMERCIAL_TOPICS.items():
+            with self.subTest(topic=topic):
+                client = Mock()
+                client.text_chat.return_value = json.dumps(commercial_payload(topic))
+                index = ArticleIndex([])
+                article = agent.generate_article(client, topic, [], index, attempts=1)
+                self.assertEqual(article["seo_keywords"].split(",")[:2], [topic, english])
+                self.assertIn(english, client.text_chat.call_args.args[0][0]["content"])
+                index.add(article)
+                duplicate = commercial_payload(topic, title="其他标题", title_en="A new title")
+                with self.assertRaisesRegex(ValueError, "正文为空或与已有文章重复"):
+                    index.validate(duplicate)
+
+    @patch("agent.time.sleep")
+    @patch("agent.get_db_connection")
+    @patch("agent.DogTokenClient")
+    def test_bounded_fallback_and_partial_success(self, client, connect, sleep):
+        cursor = connect.return_value.cursor.return_value
+        cursor.execute.return_value = []
+        fallback = daily_candidates([])[0][1]
+        chat = client.return_value.text_chat
+        chat.side_effect = ["{}", "{}", json.dumps(commercial_payload(fallback))] + ["{}"] * 6
+        self.assertEqual(agent.generate_daily_articles(), 1)
+        self.assertEqual(chat.call_count, 9)
+        self.assertIn(fallback, cursor.execute.call_args.args[1][1])
+        connect.return_value.commit.assert_called_once()
+
     def test_a_parses_json_wrapped_in_explanation_and_code_fence(self):
         wrapped_response = (
             "下面是按要求生成的内容，请查收。\n"
@@ -175,25 +270,16 @@ class AgentJsonResilienceTests(unittest.TestCase):
                 test_conn.row_factory = sqlite3.Row
                 return test_conn
 
+            product = commercial_payload("海外广告账户管理系统")
             FakeDogTokenClient.responses = [
                 "这不是 JSON",
-                f"```json\n{json.dumps(make_article_payload(), ensure_ascii=False)}\n```",
-                json.dumps(make_article_payload(), ensure_ascii=False),  # duplicate in this batch
+                f"```json\n{json.dumps(product, ensure_ascii=False)}\n```",
+                json.dumps(product),  # duplicate in this batch
+                json.dumps(commercial_payload("广告代理商ERP系统")),
                 json.dumps(
                     make_article_payload(
-                        title="Google Ads 账户风控实战",
-                        title_en="Google Ads Account Risk Control",
-                        content="账户需要由运营同事逐一核对权限。",
-                        content_en="Check the permissions on each account.",
-                        category_id="analysis",
-                        seo_keywords=["google ads", "account safety", "appeal process"],
-                    ),
-                    ensure_ascii=False,
-                ),
-                json.dumps(
-                    make_article_payload(
-                        title="Meta 广告素材测试框架",
-                        title_en="Meta Creative Testing Framework",
+                        title="跨平台账户管理的素材测试框架",
+                        title_en="Cross-Platform Creative Testing Framework",
                         content="为每组素材记录测试时段和消耗。",
                         content_en="Record spend and dates per creative.",
                         category_id="guide",
@@ -204,10 +290,6 @@ class AgentJsonResilienceTests(unittest.TestCase):
 
             with patch.object(agent, "DogTokenClient", FakeDogTokenClient), patch.object(
                 agent, "get_db_connection", side_effect=open_test_db
-            ), patch.object(
-                agent.random,
-                "sample",
-                return_value=["topic-a", "topic-b", "topic-c"],
             ), patch.object(
                 agent.random,
                 "randint",
@@ -221,16 +303,21 @@ class AgentJsonResilienceTests(unittest.TestCase):
 
             check_conn = sqlite3.connect(db_path)
             rows = check_conn.execute(
-                "SELECT title, category_id, seo_keywords, views FROM articles ORDER BY id"
+                "SELECT title, category_id, seo_keywords, views, content, content_en FROM articles ORDER BY id"
             ).fetchall()
             check_conn.close()
 
             self.assertEqual(len(rows), 3)
             self.assertEqual([row[3] for row in rows], [0, 0, 0])
-            self.assertEqual(rows[0][0], "TikTok 出海广告投放策略详解")
+            self.assertEqual(rows[0][0], product["title"])
+            self.assertIn("](/product-intro)", rows[0][4])
+            self.assertIn("](/en/product-intro)", rows[0][5])
             self.assertEqual(rows[1][1], "insight")
-            self.assertEqual(rows[1][2], "google ads,account safety,appeal process")
+            self.assertEqual(rows[1][2], "广告代理商ERP系统,ERP for advertising agencies,交接清单,多账户权限验证,预算管理流程")
+            self.assertIn("](/pricing)", rows[1][4])
+            self.assertIn("](/en/pricing)", rows[1][5])
             self.assertEqual(rows[2][1], "guide")
+            self.assertTrue(rows[2][2].startswith("跨平台账户管理,"))
 
 
 if __name__ == "__main__":

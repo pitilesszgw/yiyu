@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 import requests
 
 from db import DB_PATH
-from editorial import TOPICS, matches, plan_topics
+from editorial import TOPICS, daily_candidates, matching_topics
 from seo import ORIGIN, is_public
 
 SITEMAP = ORIGIN + '/sitemap.xml'
@@ -28,8 +28,8 @@ def local_plan():
         db.row_factory = sqlite3.Row
         history = [r for r in db.execute('SELECT * FROM articles ORDER BY id DESC') if is_public(r)]
     print(f'正式文章 {len(history)} 篇，重复正文 {len(history) - len({r["content"] for r in history})} 篇')
-    for topic in plan_topics(history, 3):
-        print(f'{topic} · {TOPICS[topic][1]}')
+    for label, (topic, backup) in zip(('P0', 'P1', '行业'), daily_candidates(history)):
+        print(f'{label} · {topic} · {TOPICS[topic][1]} · 备选 {backup}')
     print(SITEMAP)
 
 
@@ -96,13 +96,12 @@ def topic_metrics(session):
     report = {}
     for row in result.get('rows', []):
         query = row['keys'][0]
-        for topic in TOPICS:
-            if matches(topic, query):
-                item = report.setdefault(topic, dict(impressions=0, clicks=0, position=0))
-                impressions = int(row['impressions'])
-                item['impressions'] += impressions
-                item['clicks'] += int(row['clicks'])
-                item['position'] += row['position'] * impressions
+        for topic in matching_topics(query):
+            item = report.setdefault(topic, dict(impressions=0, clicks=0, position=0))
+            impressions = int(row['impressions'])
+            item['impressions'] += impressions
+            item['clicks'] += int(row['clicks'])
+            item['position'] += row['position'] * impressions
     for item in report.values():
         item['position'] = round(item['position'] / max(1, item['impressions']), 2)
     return report
