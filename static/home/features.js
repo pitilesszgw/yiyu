@@ -33,12 +33,12 @@ document.addEventListener('alpine:init', () => {
         };
     });
 
-    // The chart, ranking and CSV share the same sample spend. Weekly buckets start on
+    // The chart and ranking share the same sample spend. Weekly buckets start on
     // the labelled date. The last week and last month include the shorter ranges.
-    const days = [2680, 3400, 3050, 3920, 3540, 4790, 3480];
+    const days = [26800, 34000, 30500, 39200, 35400, 47900, 34800];
     const sum = values => values.reduce((total, value) => total + value, 0);
-    const weeks = [18420, 21630, 19880, sum(days)];
-    const months = [52410, 61840, 50600, 70310, 64220, 5900 + sum(weeks)];
+    const weeks = [184200, 216300, 198800, sum(days)];
+    const months = [524100, 618400, 506000, 703100, 642200, 59000 + sum(weeks)];
     const accounts = [
         {platform: 'Meta Ads', logo: 'meta', id: 'ACT-10293', client: 0, owner: 0, share: 4, kind: 'open', ticket: 'WO-1023'},
         {platform: 'Google Ads', logo: 'google', id: 'ADS-8156', client: 1, owner: 1, share: 3, kind: 'topup', ticket: 'WO-1062'},
@@ -98,26 +98,6 @@ document.addEventListener('alpine:init', () => {
                 rows.get(name).value += this.total * a.share / 10;
             }
             return [...rows.values()].sort((a, b) => b.value - a.value);
-        },
-        exportReport() {
-            const copy = this.t[this.lang];
-            const headers = [copy.featBucket, copy.featPlatform, copy.featAccount, copy.featClient, copy.featSales, copy.featSpend + ' (USD)'];
-            const rows = [headers];
-            for (const [index, value] of this.values.entries()) {
-                const month = this.period === 2 ? index + 1 : 6;
-                const day = [24 + index, 3 + index * 7, 1][this.period];
-                const date = ['2026', String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
-                for (const a of accounts) {
-                    rows.push([date, a.platform, a.id, copy.featClients[a.client], copy.featOwners[a.owner], value * a.share / 10]);
-                }
-            }
-            const csv = rows.map(row => row.map(v => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\r\n');
-            const file = new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'});
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(file);
-            link.download = [copy.sample, copy.featSpend, [copy.featDayRange, copy.featWeekRange, copy.featMonthRange][this.period]].join('-') + '.csv';
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         }
     }));
 });

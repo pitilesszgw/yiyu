@@ -3,25 +3,29 @@
 document.addEventListener('alpine:init', () => {
     const number = new Intl.NumberFormat('en-US');
     const networks = [
-        {name: 'Meta', prefix: 'ACT', start: 10293, spend: 12480, balance: 6580},
-        {name: 'Google', prefix: 'ADS', start: 8156, spend: 8320, balance: 320},
-        {name: 'TikTok', prefix: 'ADV', start: 7721, spend: 6250, balance: 3680}
+        {name: 'Meta', prefix: 'ACT', start: 10293, spend: 124800, balance: 65800},
+        {name: 'Google', prefix: 'ADS', start: 8156, spend: 83200, balance: 3200},
+        {name: 'TikTok', prefix: 'ADV', start: 7721, spend: 62500, balance: 36800}
     ];
     const pageSize = 3;
 
     function demoAccounts() {
-        const rows = Array.from({length: 1286}, (_, i) => {
+        const accountCount = 12860;
+        const pendingTickets = 120;
+        const ticketRows = new Set(Array.from({length: pendingTickets},
+            (_, i) => 1 + Math.floor(i * accountCount / pendingTickets)));
+        const rows = Array.from({length: accountCount}, (_, i) => {
             const network = networks[i % networks.length];
             const id = network.prefix + '-' + (network.start + Math.floor(i / networks.length));
             return {
-                id, network: network.name, ticket: i % 110 === 1,
+                id, network: network.name, ticket: ticketRows.has(i),
                 spend: i < 3 ? network.spend : (i * 37 % 179) + 18,
                 balance: i < 3 ? network.balance : (i * 67 % 461) + 64
             };
         });
         // Apportion the remaining totals by weight, rounding cumulative amounts
         // so paginated results and filtered summaries always reconcile to the dollar.
-        for (const [field, total] of [['spend', 128460], ['balance', 356820]]) {
+        for (const [field, total] of [['spend', 1284600], ['balance', 3568200]]) {
             const rest = rows.slice(3);
             const budget = total - networks.reduce((sum, n) => sum + n[field], 0);
             const weight = rest.reduce((sum, row) => sum + row[field], 0);

@@ -1,35 +1,68 @@
 <section id="card-integration" class="partner" x-data="{op: 0}" x-inview :aria-label="t[lang].cardIntegration">
     <div class="wrap partner-grid">
         <header>
-            <div class="partner-pair"><img loading="lazy" src="{{ wordmark }}" class="partner-logo" alt="{{ brand.zh }}" :alt="t[lang].brand">
-                <span aria-hidden="true">×</span>
-                <img loading="lazy" class="bt-symbol" src="{{ url_for('static',filename='home/brands/btreemint.png') }}" alt="">BtreeMint
-            </div>
             <h2>{{ tr('partnerTitle') }}</h2>
             <p>{{ tr('partnerBody') }}</p>
         </header>
-        <div class="partner-stage" aria-hidden="true">
-            <div class="api-wire"><img src="{{ wordmark }}" class="partner-logo" alt="" loading="lazy"><i></i>API<i></i>
-                <img class="bt-symbol" loading="lazy" src="{{ url_for('static',filename='home/brands/btreemint.png') }}" alt="">
-            </div>
-            <div class="bt-float">
-                <div class="bt-card" :class="'card-op-' + op">
-                    <div class="bt-top">
-                        <img loading="lazy" class="bt-symbol" src="{{ url_for('static',filename='home/brands/btreemint.png') }}" alt="">BtreeMint
-                        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4"><path d="M5 12q3 4 0 8m6-12q6 8 0 16m6-19q8 11 0 22m6-25q10 14 0 28"/></svg>
-                    </div>
-                    <svg viewBox="0 0 62 46" class="bt-chip" fill="none" stroke="#836837" stroke-width="1.2">
-                        <path d="M21 0v12l-5 4H0m62 0H46l-5-4V0M0 30h16l5 4v12m20 0V34l5-4h16M16 16v14m30-14v14M21 12h20M21 34h20"/>
+        <div class="partner-stage">
+            {% set providers = [
+                ('photonpay', 'cards/photonpay.png', false),
+                ('airwallex', 'cards/airwallex.ico', false),
+                ('btreemint', 'btreemint.png', true),
+                ('youcard', 'cards/youcard.png', true),
+                ('pingpong', 'cards/pingpong.png', false),
+                ('worldfirst', 'cards/worldfirst.svg', false)
+            ] %}
+            <ul class="card-providers" role="list" :aria-label="t[lang].cardProviders">
+                {% for key, icon, available in providers %}
+                <li{% if available %} class="available"{% endif %}>
+                    <img class="provider-icon provider-{{ key }}" loading="lazy" width="44" height="44"
+                         src="{{ url_for('static', filename='home/brands/' ~ icon) }}" alt="">
+                    <strong x-text="t[lang].providerNames.{{ key }}">{{ translations.zh.providerNames[key] }}</strong>
+                    <span class="provider-status">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+                             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="8" cy="8" r="6.5"/>
+                            {% if available %}<path d="m5 8 2 2 4-4"/>{% else %}<path d="M8 4.5V8l2.5 1.5"/>{% endif %}
+                        </svg>
+                        {{ tr('providerAvailable' if available else 'providerSoon') }}
+                    </span>
+                    {% set x = (loop.index0 + 0.5) * 100 / loop.length %}
+                    {# On narrow screens the two available providers sit above the four upcoming ones. #}
+                    {% set compact_x = [12.5, 37.5, 37.5, 62.5, 62.5, 87.5][loop.index0] %}
+                    <svg class="provider-wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        {% for layout, start in [('wide', x), ('compact', compact_x)] %}
+                        {% set curve = '18 50 5 50 25' if layout == 'compact' and available else '56 50 29 50 82' %}
+                        <g class="wire-{{ layout }}">
+                            <path d="M{{ start }} 0 C{{ start }} {{ curve }} V100" vector-effect="non-scaling-stroke"/>
+                            {% if available %}
+                            <path class="wire-pulse" d="M{{ start }} 0 C{{ start }} {{ curve }} V100" vector-effect="non-scaling-stroke"/>
+                            {% endif %}
+                        </g>
+                        {% endfor %}
                     </svg>
-                    <div class="bt-number">••••　••••　••••　<span x-text="op === 3 ? '4821' : '7390'">7390</span></div>
-                    <div class="bt-bottom">EyuAgency {{ tr('paymentCard') }}</div>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="card-demo" aria-hidden="true">
+                <div class="bt-float">
+                    <div class="bt-card" :class="'card-op-' + op">
+                        <div class="bt-top">
+                            <img loading="lazy" src="{{ wordmark }}" alt="">
+                            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4"><path d="M5 12q3 4 0 8m6-12q6 8 0 16m6-19q8 11 0 22m6-25q10 14 0 28"/></svg>
+                        </div>
+                        <svg viewBox="0 0 62 46" class="bt-chip" fill="none" stroke="#836837" stroke-width="1.2">
+                            <path d="M21 0v12l-5 4H0m62 0H46l-5-4V0M0 30h16l5 4v12m20 0V34l5-4h16M16 16v14m30-14v14M21 12h20M21 34h20"/>
+                        </svg>
+                        <div class="bt-number">••••　••••　••••　<span x-text="op === 3 ? '4821' : '7390'">7390</span></div>
+                        <div class="bt-bottom">{{ tr('paymentCard') }} {{ tr('sample') }}</div>
+                    </div>
+                </div>
+                <div class="bt-note" :class="{locked: op === 3}">
+                    <span x-text="t[lang].cardStates[op]"></span>
+                    <b x-text="['ACT-20488', '−$3,860.00', '+$30,000.00', 'ACT-10293'][op]"></b>
                 </div>
             </div>
-            <div class="bt-note" :class="{locked: op === 3}">
-                <span x-text="t[lang].cardStates[op]"></span>
-                <b x-text="['ACT-20488', '−$386.00', '+$3,000.00', 'ACT-10293'][op]"></b>
-            </div>
-            <small>{{ tr('sample') }}</small>
         </div>
         <div class="partner-options">
             <div class="tabs" role="group" :aria-label="t[lang].cardIntegration">

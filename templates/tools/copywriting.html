@@ -60,11 +60,6 @@
                             <button id="appendBtn" onclick="performGeneration(true)">补充</button>
                         </div>
                     </div>
-                    <div class="writing-exports">
-                        <button id="exportMdBtn" class="tool-secondary" disabled>导出 MD</button>
-                        <button id="exportTxtBtn" class="tool-secondary" disabled>导出 TXT</button>
-                        <button id="exportWordBtn" class="tool-secondary" disabled>导出 Word</button>
-                    </div>
                 </div>
                 <div id="resultsContainer">
                     <div id="emptyState" class="tool-empty">
@@ -95,9 +90,6 @@
         const resultsContainer = document.getElementById('resultsContainer');
         const emptyState = document.getElementById('emptyState');
         const resultCountBadge = document.getElementById('resultCount');
-        const exportTxtBtn = document.getElementById('exportTxtBtn');
-        const exportMdBtn = document.getElementById('exportMdBtn');
-        const exportWordBtn = document.getElementById('exportWordBtn');
         
         let currentStyle = 'xhs'; // default
         let generatedData = []; // Store generated items
@@ -467,11 +459,6 @@ ${sourceText}`;
         function renderResults() {
             resultsContainer.innerHTML = '';
             resultCountBadge.textContent = generatedData.length;
-            
-            exportTxtBtn.disabled = generatedData.length === 0;
-            exportMdBtn.disabled = generatedData.length === 0;
-            exportWordBtn.disabled = generatedData.length === 0;
-            
             const appendContainer = document.getElementById('appendContainer');
 
             if (generatedData.length === 0) {
@@ -524,89 +511,6 @@ ${sourceText}`;
                 console.error('Copy failed', err);
             });
         };
-
-        // Export Functions
-        exportTxtBtn.addEventListener('click', () => {
-            if (generatedData.length === 0) return;
-            let content = `文案裂变神器 - 生成结果 (${styleNames[currentStyle].split(' ')[0]})\n\n`;
-            generatedData.forEach((item, i) => {
-                content += `================ 文案 ${i+1} =================\n`;
-                content += `${item}\n\n`;
-            });
-            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-            downloadBlob(blob, `文案裂变_${currentStyle}_${Date.now()}.txt`);
-        });
-
-        // 导出 MD
-        exportMdBtn.addEventListener('click', () => {
-            if (generatedData.length === 0) return;
-            let content = `# 文案裂变神器 - 生成结果 (${styleNames[currentStyle].split(' ')[0]})\n\n`;
-            
-            // 添加基础文案引用
-            const sourceText = document.getElementById('sourceText').value.trim();
-            if (sourceText) {
-                content += `> **基础文案：**\n> ${sourceText.replace(/\n/g, '\n> ')}\n\n---\n\n`;
-            }
-
-            generatedData.forEach((item, i) => {
-                content += `## 🚀 文案 ${i+1}\n\n`;
-                content += `${item}\n\n`;
-                content += `---\n\n`; // 分隔线
-            });
-            
-            const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-            downloadBlob(blob, `文案裂变_${currentStyle}_${Date.now()}.md`);
-        });
-
-        // 导出 Word (.doc) 功能
-        exportWordBtn.addEventListener('click', () => {
-            if (generatedData.length === 0) return;
-            
-            // 构建一个简单的 HTML 结构，Word 能够很好地解析这种 HTML
-            let htmlContent = `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-                <head>
-                    <meta charset="utf-8">
-                    <title>文案裂变结果</title>
-                    <style>
-                        body { font-family: "Microsoft YaHei", sans-serif; font-size: 14px; }
-                        h2 { color: #333; font-size: 16px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
-                        p { line-height: 1.6; color: #555; }
-                        .copy-item { margin-bottom: 20px; padding: 10px; border: 1px solid #eee; background-color: #f9f9f9; }
-                    </style>
-                </head>
-                <body>
-                    <h1>文案裂变神器 - 生成结果 (${styleNames[currentStyle].split(' ')[0]})</h1>
-            `;
-
-            generatedData.forEach((item, i) => {
-                // 将换行符转换为 HTML 的 <br> 标签以便在 Word 中正确显示换行
-                const formattedItem = item.replace(/\n/g, '<br>');
-                htmlContent += `
-                    <div class="copy-item">
-                        <h2>文案 ${i + 1}</h2>
-                        <p>${formattedItem}</p>
-                    </div>
-                `;
-            });
-
-            htmlContent += `</body></html>`;
-
-            // 使用 application/msword MIME 类型生成 blob
-            const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
-            downloadBlob(blob, `文案裂变_${currentStyle}_${Date.now()}.doc`);
-        });
-
-        function downloadBlob(blob, filename) {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
 
         // LocalStorage Persistence: Save and restore inputs
         // Load saved source text

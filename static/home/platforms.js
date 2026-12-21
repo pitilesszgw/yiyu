@@ -2,27 +2,35 @@ document.addEventListener('alpine:init', () => {
     Alpine.directive('api-network', (map, _, {cleanup}) => {
         const hub = map.querySelector('.api-center');
         const nodes = [...map.querySelectorAll('.api-logos li')];
-        const upperCount = map.querySelectorAll('.api-logos .upper').length;
         const lines = [...map.querySelectorAll('.api-lines g')];
 
         // CSS places the logo anchors. Measure only on layout changes, never on scroll.
         function connect() {
             const vertical = getComputedStyle(map).getPropertyValue('--vertical').trim() === '1';
-            const cx = map.clientWidth / 2, cy = map.clientHeight / 2;
+            const cx = hub.offsetLeft, cy = hub.offsetTop;
             const halfWidth = hub.offsetWidth / 2, halfHeight = hub.offsetHeight / 2;
-            const curves = nodes.map((node, index) => {
+            const curves = nodes.map(node => {
                 const x = node.offsetLeft, y = node.offsetTop;
-                // Use the slot for the horizontal direction so the middle logo
-                // connects straight down even when its position rounds by half a pixel.
-                const slot = Number(node.dataset.slot);
-                const last = (index < upperCount ? upperCount : nodes.length - upperCount) - 1;
-                const sx = vertical ? Math.sign(x - cx) : Math.sign(slot - last / 2);
+                const sx = Math.sign(x - cx);
                 const sy = Math.sign(y - cy);
-                const rank = Math.min(slot, last - slot);
-                const tx = cx + sx * halfWidth * (vertical ? [.09, .31, .53] : [1.18, 1.03, .64])[rank];
-                const ty = cy + sy * halfHeight * (vertical ? [1.96, 1.65, 1.26] : [.19, 1.1, 1.83])[rank];
+                if (node.classList.contains('featured')) {
+                    const edge = cx + sx * (halfWidth + 16);
+                    if (!vertical) return `M${x},${y} H${edge}`;
+                    return `M${x},${y} C${x},${cy} ${edge},${cy} ${edge - sx * 6},${cy}`;
+                }
+                // Keep the outer curves clear of the larger Meta and TikTok marks.
+                const slot = Number(node.dataset.slot);
                 if (vertical) {
+                    const far = sy < 0 ? slot < 2 : slot >= 2;
+                    const tx = cx + sx * halfWidth * (far ? .12 : .39);
+                    const ty = cy + sy * (halfHeight + (far ? 18 : 12));
                     return `M${x},${y} C${tx},${y} ${tx},${y + (ty - y) * .38} ${tx},${ty}`;
+                }
+                const outer = slot === 0 || slot === 3;
+                const tx = cx + sx * halfWidth * (outer ? 1.12 : .56);
+                const ty = cy + sy * (halfHeight + (outer ? 6 : 20));
+                if (outer) {
+                    return `M${x},${y} C${x},${y + (ty - y) * .4} ${tx + (x - tx) * .42},${y + (ty - y) * .48} ${tx},${ty}`;
                 }
                 return `M${x},${y} C${x},${y + (ty - y) * .65} ${tx + (x - tx) * .48},${ty} ${tx},${ty}`;
             });

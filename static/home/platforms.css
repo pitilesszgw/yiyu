@@ -15,9 +15,10 @@
 }
 .api-logos, .company-line ul { list-style: none; padding: 0; margin: 0; }
 
-/* The two arcs share a center. Only the artwork moves when a route lights up. */
+/* Keep the anchors fixed when a logo grows on focus or hover. */
 .api-network {
     --vertical: 0;
+    --mark-height: clamp(30px, min(3.3vw, 5svh), 48px);
     --color: #93c7ff;
     position: relative;
     isolation: isolate;
@@ -53,14 +54,14 @@
     stroke-linecap: round;
 }
 .api-lines g { color: var(--color); }
-.api-lines g:nth-child(3n+2), .api-logos li:nth-child(3n+2) { --color: #a99aff; }
-.api-lines g:nth-child(3n), .api-logos li:nth-child(3n) { --color: #7e93ff; }
+.api-lines :where(g:nth-child(3n+2)), .api-logos :where(li:nth-child(3n+2)) { --color: #a99aff; }
+.api-lines :where(g:nth-child(3n)), .api-logos :where(li:nth-child(3n)) { --color: #7e93ff; }
 .api-lines path { stroke: currentColor; stroke-width: 1.2; stroke-opacity: .34; transition: stroke-opacity .25s; }
 .api-lines g.is-lit path { stroke-opacity: 1; stroke-width: 2; }
 .api-lines use { display: none; }
 .api-logos li {
     --shift: -28px;
-    --y: 34%;
+    --y: 25%;
     position: absolute;
     top: var(--y);
     left: var(--x);
@@ -68,17 +69,10 @@
     height: 0;
 }
 .api-logos li.lower { top: calc(100% - var(--y)); }
-.api-logos li[data-slot="0"] { --x: 7.5%; --delay: .16s; }
-.api-logos .upper[data-slot="1"] { --x: 28.75%; --y: 24%; --delay: .08s; }
-.api-logos .upper[data-slot="2"] { --x: 50%; --y: 20%; --shift: 0px; --delay: 0s; }
-.api-logos .upper[data-slot="3"] { --x: 71.25%; --y: 24%; --delay: .08s; }
-.api-logos .upper[data-slot="4"] { --x: 92.5%; --delay: .16s; }
-.api-logos .lower[data-slot="1"] { --x: 24.5%; --y: 25%; --delay: .08s; }
-.api-logos .lower[data-slot="2"] { --x: 41.5%; --y: 20%; --delay: 0s; }
-.api-logos .lower[data-slot="3"] { --x: 58.5%; --y: 20%; --delay: 0s; }
-.api-logos .lower[data-slot="4"] { --x: 75.5%; --y: 25%; --delay: .08s; }
-.api-logos .lower[data-slot="5"] { --x: 92.5%; --delay: .16s; }
-.api-logos li:is([data-slot="3"], [data-slot="4"], [data-slot="5"]) { --shift: 28px; }
+.api-logos li[data-slot="0"] { --x: 10%; --delay: .16s; }
+.api-logos li[data-slot="1"] { --x: 36%; --y: 20%; --delay: .08s; }
+.api-logos li[data-slot="2"] { --x: 64%; --y: 20%; --shift: 28px; --delay: .08s; }
+.api-logos li[data-slot="3"] { --x: 90%; --shift: 28px; --delay: .16s; }
 .api-logos li::before {
     content: "";
     position: absolute;
@@ -110,7 +104,7 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: clamp(30px, min(3.3vw, 5svh), 48px);
+    height: var(--mark-height);
     transition: transform .32s ease;
 }
 .api-mark img { width: 80%; max-height: 100%; object-fit: contain; }
@@ -121,9 +115,45 @@
     line-height: 1.4;
     transition: color .25s;
 }
-[data-provider=huntmobi] img { width: 102%; }
 [data-provider=tecdo] img, [data-provider=bluevision] img { width: 92%; }
-[data-provider=bluemedia] img { width: 68%; }
+[data-provider=yifan] img { width: 88%; }
+[data-provider=yifan] .api-label { text-wrap: balance; }
+/* Brand colors also drive the matching connector and its moving light. */
+.api-network [data-provider=meta] { --color: #389cff; }
+.api-network [data-provider=tiktok] { --color: #39efe8; }
+.api-lines g:is([data-provider=meta], [data-provider=tiktok]) path {
+    stroke-width: 2;
+    stroke-opacity: .8;
+}
+.api-lines g:is([data-provider=meta], [data-provider=tiktok]).is-lit path {
+    stroke-opacity: 1;
+    stroke-width: 3;
+}
+.api-logos li.featured { top: 50%; --delay: 0s; }
+.api-logos .featured[data-provider=meta] { left: 25%; }
+.api-logos .featured[data-provider=tiktok] { left: 75%; --shift: 28px; }
+.featured .api-source {
+    width: clamp(100px, 10vw, 140px);
+    gap: 6px;
+    isolation: isolate;
+}
+.featured .api-source::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -40% -28%;
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--color) 20%, transparent), transparent 70%);
+    pointer-events: none;
+}
+.featured .api-mark { height: calc(var(--mark-height) * 1.4); }
+.featured .api-label { color: white; font-size: clamp(20px, 1.8vw, 27px); font-weight: 650; letter-spacing: -.025em; }
+.featured .brand-icon { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color) 38%, transparent)); }
+.featured[data-provider=meta] .brand-icon { transform: scale(1.12); }
+@media (min-width: 861px) {
+    .featured .api-source { top: 0; bottom: auto; padding: 0; transform: translate(-100%, -50%); }
+    .featured[data-provider=tiktok] .api-source { transform: translateY(-50%); }
+    [data-provider=yifan] .api-source { min-width: 154px; }
+}
 /* The Cheetah Mobile mark includes a transparent margin on the right. */
 [data-provider=cheetah] img { width: auto; height: 100%; transform: translateX(17.3%); }
 [data-provider=gimc] img, [data-provider=yinolink] img { filter: brightness(0) invert(1); }
@@ -137,22 +167,19 @@
     .integrations p { max-width: 24em; }
     .api-network {
         --vertical: 1;
+        --mark-height: clamp(26px, 6.7vw, 40px);
         width: min(100%, 564px);
-        height: clamp(600px, 110vw, 750px);
+        height: clamp(600px, 135vw, 750px);
         margin: 30px auto 0;
     }
-    .api-center { width: 42%; max-width: 190px; }
-    .api-logos li:is(.upper, .lower)[data-slot] { --x: 35%; --shift: -18px; --delay: .05s; }
-    .api-logos li[data-slot="0"] { --y: 6%; }
-    .api-logos li:is(.upper, .lower)[data-slot="1"] { --y: 20%; --x: 36%; }
-    .api-logos li:is(.upper, .lower)[data-slot="2"] { --y: 34%; }
-    .api-logos .upper[data-slot="3"] { --y: 70%; }
-    .api-logos .upper[data-slot="4"] { --y: 90%; }
-    .api-logos .lower[data-slot="3"] { --y: 66%; }
-    .api-logos li.lower[data-slot="4"] { --y: 80%; --x: 36%; }
-    .api-logos .lower[data-slot="5"] { --y: 94%; }
-    .api-logos li.lower[data-slot] { top: var(--y); left: calc(100% - var(--x)); --shift: 18px; }
-    .api-logos li .api-source, .api-logos .lower .api-source {
+    .api-center { top: 54%; width: 42%; max-width: 190px; }
+    .api-logos li[data-slot] { --x: 35%; --shift: -18px; --delay: .05s; }
+    .api-logos li:is([data-slot="0"], [data-slot="1"]) { --y: 7%; }
+    .api-logos li:is([data-slot="2"], [data-slot="3"]) { --y: 21%; }
+    .api-logos li:is([data-slot="1"], [data-slot="3"]) { --x: 65%; --shift: 18px; }
+    .api-logos li.lower[data-slot="0"], .api-logos li.lower[data-slot="1"] { --y: 26%; }
+    .api-logos li.lower[data-slot="2"], .api-logos li.lower[data-slot="3"] { --y: 9%; }
+    .api-logos li:not(.featured) .api-source {
         top: 0;
         bottom: auto;
         width: min(32vw, 188px);
@@ -160,9 +187,16 @@
         padding: 0 11px 0 0;
         gap: 7px;
     }
-    .api-logos .lower .api-source { transform: translateY(-50%); padding: 0 0 0 11px; }
-    .api-mark { height: clamp(26px, 6.7vw, 40px); }
+    .api-logos li:not(.featured):is([data-slot="1"], [data-slot="3"]) .api-source {
+        transform: translateY(-50%);
+        padding: 0 0 0 11px;
+    }
+    .api-logos li.featured { top: 42%; }
+    .api-logos .featured[data-provider=meta] { left: 17%; }
+    .api-logos .featured[data-provider=tiktok] { left: 83%; }
+    .featured .api-source { width: min(32vw, 140px); gap: 4px; padding-bottom: 10px; }
     .api-label { font-size: clamp(12px, 3.3vw, 16px); }
+    .featured .api-label { font-size: clamp(17px, 4.6vw, 23px); }
 }
 @media (prefers-reduced-motion: no-preference) {
     .api-network[data-visible] :is(.api-logos li, .api-lines g):not(.has-arrived) { opacity: 0; }
