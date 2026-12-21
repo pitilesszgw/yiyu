@@ -83,6 +83,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/lead") return submitLead(request);
+    // Fetch the asset internally without Cloudflare's public .html redirect.
+    const verification = "/google874ee59ae72b9946.html";
+    if ((url.pathname === verification || url.pathname === "/static" + verification)
+        && ["GET", "HEAD"].includes(request.method)) {
+      url.pathname = verification.slice(0, -".html".length);
+      return env.ASSETS.fetch(new Request(url, request));
+    }
     if (url.hostname === "www.yiyufish.com" && ["GET", "HEAD"].includes(request.method)) {
       return Response.redirect("https://yiyufish.com" + url.pathname + url.search, 301);
     }

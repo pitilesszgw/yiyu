@@ -84,6 +84,11 @@ def tools_douyin_video():
 def tools():
     return render_template('tools.html')
 
+@app.route('/google874ee59ae72b9946.html')
+def google_verification():
+    return send_from_directory(app.static_folder, 'google874ee59ae72b9946.html', mimetype='text/html')
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(app.static_folder, 'favicon.ico', mimetype='image/x-icon')

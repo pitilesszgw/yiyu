@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import worker, { submitLead } from "./worker.mjs";
 
@@ -161,6 +162,28 @@ test("cross-origin and unsupported requests are rejected", async (t) => {
   assert.equal((await submitLead(new Request("https://www.yiyufish.com/api/lead"))).status, 405);
   assert.equal((await submitLead(request(valid, { "Content-Type": "application/json" }))).status, 415);
   assert.equal(mock.mock.callCount(), 0);
+});
+
+test("Google verification returns the original file without a public redirect", async () => {
+  const file = "google874ee59ae72b9946.html";
+  const original = readFileSync(new URL("./static/" + file, import.meta.url), "utf8");
+  const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
+  for (const path of ["/" + file, "/static/" + file]) {
+    assert.ok(config.assets.run_worker_first.includes(path));
+    for (const method of ["GET", "HEAD"]) {
+      const request = new Request("https://yiyufish.com" + path, { method });
+      const response = await worker.fetch(request, {
+        ASSETS: { fetch: async (asset) => {
+          assert.equal(new URL(asset.url).pathname, "/google874ee59ae72b9946");
+          assert.equal(asset.method, method);
+          return new Response(method === "HEAD" ? null : original);
+        } },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("location"), null);
+      assert.equal(await response.text(), method === "HEAD" ? "" : original);
+    }
+  }
 });
 
 test("www pages redirect to the canonical host with their path and query intact", async () => {
