@@ -3,9 +3,10 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import agent
+import dogtoken
 from editorial import ArticleIndex, plan_topics
 
 
@@ -24,7 +25,7 @@ def make_article_payload(**overrides):
     return payload
 
 
-class FakeMiniMaxClient:
+class FakeDogTokenClient:
     responses = []
 
     def __init__(self, *args, **kwargs):
@@ -32,13 +33,55 @@ class FakeMiniMaxClient:
 
     def text_chat(self, messages):
         if self._index >= len(self.responses):
-            raise AssertionError("FakeMiniMaxClient responses exhausted")
+            raise AssertionError("FakeDogTokenClient responses exhausted")
         response = self.responses[self._index]
         self._index += 1
         return response
 
 
 class AgentJsonResilienceTests(unittest.TestCase):
+    @patch.dict("os.environ", DOGTOKEN_API_KEY="unit-test", DOGTOKEN_MODEL="")
+    @patch("dogtoken.time.sleep")
+    @patch("dogtoken.requests.post")
+    def test_gateway_retries_transient_failures_and_reads_chat_content(self, post, sleep):
+        ok = Mock(status_code=200)
+        ok.json.return_value = {"choices": [{"message": {"content": [{"text": "正文"}]}}]}
+        post.side_effect = [dogtoken.requests.Timeout(), Mock(status_code=429), ok]
+        messages = [{"role": "user", "content": "测试"}]
+        self.assertEqual(dogtoken.DogTokenClient().text_chat(messages), "正文")
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(post.call_args.args[0], "https://api.dogtoken.ai/v1/chat/completions")
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+        self.assertEqual(post.call_args.kwargs["json"], {
+            "model": "deepseek-flash", "messages": messages, "stream": False,
+        })
+
+    @patch.dict("os.environ", DOGTOKEN_API_KEY="unit-test")
+    @patch("dogtoken.requests.post")
+    @patch("agent.get_db_connection")
+    def test_billing_error_stops_the_entire_batch(self, connect, post):
+        connect.return_value.cursor.return_value.execute.return_value = []
+        post.return_value = Mock(status_code=402, text="private diagnostic")
+        with self.assertRaisesRegex(dogtoken.GenerationBlocked, "HTTP 402") as error:
+            agent.generate_daily_articles()
+        self.assertNotIn("private diagnostic", str(error.exception))
+        post.assert_called_once()
+        connect.return_value.close.assert_called_once()
+
+    @patch.dict("os.environ", DOGTOKEN_API_KEY="unit-test", DOGTOKEN_MODEL="custom-model")
+    @patch("dogtoken.requests.post")
+    def test_bad_auth_or_model_does_not_retry(self, post):
+        for status in [401, 403, 404, 200]:
+            with self.subTest(status=status):
+                post.reset_mock()
+                post.return_value = Mock(status_code=status)
+                post.return_value.json.return_value = {"error": {"code": "invalid_api_key"}}
+                with self.assertRaises(dogtoken.GenerationBlocked):
+                    dogtoken.DogTokenClient().text_chat([])
+                post.assert_called_once()
+                self.assertEqual(post.call_args.kwargs["json"]["model"], "custom-model")
+
     def test_rejects_repeated_or_untranslated_articles(self):
         example = make_article_payload(content="核对平台与广告账户的实际充值记录。" * 40)
         index = ArticleIndex([example])
@@ -123,7 +166,7 @@ class AgentJsonResilienceTests(unittest.TestCase):
                 test_conn.row_factory = sqlite3.Row
                 return test_conn
 
-            FakeMiniMaxClient.responses = [
+            FakeDogTokenClient.responses = [
                 "这不是 JSON",
                 f"```json\n{json.dumps(make_article_payload(), ensure_ascii=False)}\n```",
                 json.dumps(make_article_payload(), ensure_ascii=False),  # duplicate in this batch
@@ -150,7 +193,7 @@ class AgentJsonResilienceTests(unittest.TestCase):
                 ),
             ]
 
-            with patch.object(agent, "MiniMaxClient", FakeMiniMaxClient), patch.object(
+            with patch.object(agent, "DogTokenClient", FakeDogTokenClient), patch.object(
                 agent, "get_db_connection", side_effect=open_test_db
             ), patch.object(
                 agent.random,

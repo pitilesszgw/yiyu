@@ -12,7 +12,7 @@ from db import get_db_connection
 from editorial import ArticleIndex, TOPICS, matches, plan_topics
 from seo import is_public
 from brand import BRAND
-from minimax_utils import MiniMaxClient
+from dogtoken import DogTokenClient, GenerationBlocked
 
 
 DAILY_ARTICLE_COUNT = 3
@@ -203,7 +203,7 @@ def generate_daily_articles(performance=None, new_ids=None):
     """
     print(f"准备生成 {DAILY_ARTICLE_COUNT} 篇中英文文章")
 
-    client = MiniMaxClient()
+    client = DogTokenClient()
     conn = get_db_connection()
     c = conn.cursor()
     history = [r for r in c.execute("SELECT * FROM articles ORDER BY id DESC") if is_public(r)]
@@ -213,7 +213,7 @@ def generate_daily_articles(performance=None, new_ids=None):
 
     success_count = 0
     for i, (topic, article_format) in enumerate(zip(daily_topics, daily_formats)):
-        print(f"\nGenerating article {i + 1}/{DAILY_ARTICLE_COUNT}: {topic} ({article_format})")
+        print(f"\n正在生成第 {i + 1}/{DAILY_ARTICLE_COUNT} 篇文章，选题「{topic}」")
         try:
             article_data = generate_article(
                 client, TOPICS[topic][1], editorial_context(history, topic), article_format, index
@@ -252,10 +252,16 @@ def generate_daily_articles(performance=None, new_ids=None):
             index.add(article_data)
             history.insert(0, article_data)
             success_count += 1
-            print(f"Success: {article_data['title']}")
+            print(f"已保存文章 {c.lastrowid}")
             time.sleep(2)
+        except GenerationBlocked as exc:
+            if not success_count:
+                conn.close()
+                raise
+            print(f"::warning::{exc}，本批只保留已通过检查的文章")
+            break
         except Exception as e:
-            print(f"Failed to generate article for topic '{topic}': {e}")
+            print(f"主题「{topic}」生成失败：{e}")
 
     conn.commit()
     conn.close()

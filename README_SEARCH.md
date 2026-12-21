@@ -12,6 +12,7 @@
 
 | Variables | 用途 |
 | --- | --- |
+| DOGTOKEN_MODEL | 日更文章使用的模型，留空时为 `deepseek-flash`。仅填写当前令牌可用的模型名 |
 | GOOGLE_SITE_VERIFICATION | Google 网址前缀资源的公开 HTML 验证值 |
 | BAIDU_SITE_VERIFICATION | 百度的公开 HTML 验证值 |
 | GSC_PROPERTY | 默认使用 `https://yiyufish.com/`，域名资源填 `sc-domain:yiyufish.com` |
@@ -22,6 +23,7 @@
 
 需要自动化时，将下列私密配置保存在 GitHub Actions Secrets 中。不要提交到 Git、写进站点文件或粘贴到对话中。
 
+- `DOGTOKEN_API_KEY` 用于每天生成文章。使用 DogToken 的 `https://api.dogtoken.ai/v1/chat/completions` 接口，密钥只注入文章生成步骤。遇到 HTTP 401、402、403 会停止本批后续调用，请检查密钥、套餐及模型权限。网络超时、限流和服务端错误最多请求 3 次。
 - `GSC_SERVICE_ACCOUNT_JSON` 使用已启用 Search Console API 的服务账号 JSON。先在已验证的站点给该账号授予对应权限。仅做报告时可只开读取功能。
 - `BAIDU_PUSH_TOKEN` 使用百度搜索资源平台中对应正式站的普通收录 API 令牌。定时任务已明确启用百度官方 HTTP 接口，准入密钥在传输时为明文。接口请求禁止跳转。更换密钥时同步更新此 Secret。
 
