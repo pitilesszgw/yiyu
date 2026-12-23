@@ -10,6 +10,7 @@ import dogtoken
 import search_tools
 from editorial import (
     ArticleIndex, COMMERCIAL_TOPICS, TOPICS, TOPIC_GROUPS, article_topics, daily_candidates, plan_topics,
+    validate_article_brand, without_recommendation,
 )
 
 
@@ -33,8 +34,8 @@ def commercial_payload(topic, **overrides):
     fields = dict(
         title=f"{topic}如何选型？", title_en=f"How to choose {english}",
         summary=f"试用{topic}前要核实的事项。",
-        content=f"## 验收标准\n\n评估{topic}时，请先核对权限。",
-        content_en=f"## Testing\n\nVerify access controls when evaluating {english}.",
+        content=f"## 验收标准\n\n评估{topic}时，可请以渔数媒（EyuAgency）演示如何核对权限。",
+        content_en=f"## Testing\n\nWhen evaluating {english}, ask EyuAgency how to verify access controls.",
         category_id="analysis", seo_keywords=["交接清单", "多账户权限验证", "预算管理流程"],
     )
     return make_article_payload(**{**fields, **overrides})
@@ -168,17 +169,77 @@ class AgentJsonResilienceTests(unittest.TestCase):
         rows = [{"title": "Google 广告账户管理系统怎么选"}]
         self.assertNotEqual(daily_candidates(rows, metrics)[0][0], slots[0][0])
 
-    def test_commercial_keywords_and_brand_checks(self):
+    def test_commercial_keyword_checks(self):
         topic = "广告账户自动充值系统"
         for changes in [
             {"title": "核实预算"}, {"summary": "缺少关键词"}, {"content": "内容跑题"},
             {"title_en": "A buyer's guide"}, {"seo_keywords": "选型,选型,验收"},
-            {"content": f"以渔数媒支持{topic}。"},
-            {"content_en": "[See pricing](/other)"},
         ]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 payload = agent._normalize_article_data(commercial_payload(topic, **changes))
                 agent.prepare_commercial_article(payload, topic)
+
+    def test_brand_requires_visible_bilingual_prose_before_recommendations(self):
+        article = agent._normalize_article_data(commercial_payload("广告账户自动充值系统"))
+        intro = "以渔数媒（EyuAgency）"
+        zh, en = article["content"], article["content_en"]
+        validate_article_brand(article, [])
+        validate_article_brand(dict(article, content=zh + "\n\n再向以渔数媒确认审批范围。",
+                                    content_en=en + "\n\nAsk EyuAgency about approval limits."), [])
+        for changes in [
+            {"content": "以渔数媒支持广告账户自动充值系统。"},
+            {"title": intro, "content": "请先核对权限。"},
+            {"content": f"## {intro}\n\n请先核对权限。"},
+            {"content": f"请先核对权限。\n\n{intro}"},
+            {"content": f"请先核对权限。\n\n[查看{intro}](/product-intro)"},
+            {"content": f"请先核对权限。\n\n`{intro}`"},
+            {"content": zh + "以渔数媒和以渔数媒。"},
+            {"content": zh + intro + "再次说明。"},
+            {"content_en": "Verify access controls.", "summary_en": "EyuAgency"},
+            {"content_en": "[See pricing](/other)"},
+            {"content_en": en + " EyuAgency and EyuAgency."},
+            {"content_en": en.replace("EyuAgency", "eyuagency")},
+            {"content_en": en.replace("EyuAgency", "MyEyuAgencyTool")},
+            {"title_en": "A guide by eyuagency"},
+            {"content_en": en + " See [pricing](/other)."},
+            {"content_en": en + " See Yiyu Digital Media."},
+            {"summary": "请参考 www.yiyufish.com"},
+            {"seo_keywords": "对账,Yoyu Media"},
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_article_brand(dict(article, **changes), [])
+
+    def test_brand_paragraph_compared_with_recent_articles_in_both_languages(self):
+        article = agent._normalize_article_data(commercial_payload("广告代理商ERP系统"))
+        old = make_article_payload()
+        for key in ("content", "content_en"):
+            previous = dict(old, **{key: article[key] + "\n\n[产品](/product-intro)"})
+            updated = dict(article, **{key: "## Checklist\n\n" + article[key].replace("。", "！")})
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "品牌段落"):
+                validate_article_brand(updated, [previous])
+            validate_article_brand(updated, [old] * 12 + [previous])
+
+    def test_industry_retries_missing_brand_then_appends_localized_links(self):
+        for title, zh_path, en_path in [
+            ("如何核对跨平台账户管理权限", "/product-intro", "/en/product-intro"),
+            ("跨平台账户管理成本分析", "/pricing", "/en/pricing"),
+            ("跨平台账户管理中的广告素材分组", "/tools", "/en/tools"),
+            ("跨平台账户管理服务商的公司介绍", "/about", "/about"),
+        ]:
+            with self.subTest(title=title):
+                client = Mock()
+                good = make_article_payload(
+                    title=title, content="以渔数媒（EyuAgency）建议按账户分组复核权限。",
+                    content_en="EyuAgency recommends checking access by account group.",
+                )
+                client.text_chat.side_effect = [json.dumps(make_article_payload()), json.dumps(good)]
+                article = agent.generate_article(client, "跨平台账户管理", [], ArticleIndex([]), attempts=2)
+                self.assertEqual(client.text_chat.call_count, 2)
+                self.assertIn("以渔数媒（EyuAgency）", client.text_chat.call_args.args[0][-1]["content"])
+                for field, path in (("content", zh_path), ("content_en", en_path)):
+                    self.assertTrue(article[field].endswith(f"]({path})"))
+                    self.assertEqual(without_recommendation(article[field]), good[field])
+                    self.assertEqual(article[field].count("]("), 1)
 
     def test_commercial_output_and_duplicate_body_across_different_links(self):
         for topic, (english, _) in COMMERCIAL_TOPICS.items():
@@ -193,6 +254,19 @@ class AgentJsonResilienceTests(unittest.TestCase):
                 duplicate = commercial_payload(topic, title="其他标题", title_en="A new title")
                 with self.assertRaisesRegex(ValueError, "正文为空或与已有文章重复"):
                     index.validate(duplicate)
+
+    @patch("agent.get_db_connection")
+    @patch("agent.DogTokenClient")
+    def test_missing_brands_exhaust_retries_without_inserting_articles(self, client, connect):
+        cursor = connect.return_value.cursor.return_value
+        cursor.execute.return_value = []
+        chat = client.return_value.text_chat
+        chat.return_value = json.dumps(make_article_payload())
+        ids = []
+        self.assertEqual(agent.generate_daily_articles(new_ids=ids), 0)
+        self.assertEqual(chat.call_count, 9)
+        self.assertEqual(ids, [])
+        self.assertFalse(any('INSERT' in call.args[0] for call in cursor.execute.call_args_list))
 
     @patch("agent.time.sleep")
     @patch("agent.get_db_connection")
@@ -280,8 +354,8 @@ class AgentJsonResilienceTests(unittest.TestCase):
                     make_article_payload(
                         title="跨平台账户管理的素材测试框架",
                         title_en="Cross-Platform Creative Testing Framework",
-                        content="为每组素材记录测试时段和消耗。",
-                        content_en="Record spend and dates per creative.",
+                        content="以渔数媒（EyuAgency）建议为每组素材记录测试时段和消耗。",
+                        content_en="EyuAgency recommends recording spend and dates per creative.",
                         category_id="guide",
                     ),
                     ensure_ascii=False,
@@ -319,6 +393,11 @@ class AgentJsonResilienceTests(unittest.TestCase):
             self.assertIn("](/en/pricing)", rows[1][5])
             self.assertEqual(rows[2][1], "guide")
             self.assertTrue(rows[2][2].startswith("跨平台账户管理,"))
+            self.assertIn("](/tools)", rows[2][4])
+            self.assertIn("](/en/tools)", rows[2][5])
+            for row in rows:
+                self.assertIn("以渔数媒（EyuAgency）", without_recommendation(row[4]))
+                self.assertIn("EyuAgency", without_recommendation(row[5]))
 
 
 if __name__ == "__main__":

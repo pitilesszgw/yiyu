@@ -11,10 +11,10 @@ sys.path.append(os.path.dirname(__file__))
 from db import get_db_connection
 from editorial import (
     ArticleIndex, COMMERCIAL_TERMS, COMMERCIAL_TOPICS, TOPICS, TOPIC_GROUPS,
-    article_topics, daily_candidates, normalized,
+    article_topics, brand_angle, daily_candidates, normalized, related_page, validate_article_brand,
 )
 from seo import is_public
-from brand import BRAND
+from brand import BRAND, BRAND_INTRO
 from dogtoken import DogTokenClient, GenerationBlocked
 
 
@@ -52,6 +52,14 @@ RELATED_LINKS = {
         "zh": f"[对比{BRAND['zh']}的方案与定价](/pricing)",
         "en": f"[Compare {BRAND['en']} plans and pricing](/en/pricing)",
     },
+    "tools": {
+        "zh": f"[查看{BRAND['zh']}的广告文案和视频工具](/tools)",
+        "en": f"[Explore {BRAND['en']} ad copy and video tools](/en/tools)",
+    },
+    "about": {
+        "zh": f"[了解{BRAND['zh']}](/about)",
+        "en": f"[About {BRAND['en']} (in Chinese)](/about)",
+    },
 }
 
 
@@ -76,10 +84,6 @@ def prepare_commercial_article(article, topic):
     if not 3 <= len(terms) <= 5:
         raise ValueError("请单独提供 3 至 5 个互不重复的长尾关键词")
     article["seo_keywords"] = ",".join([topic, english, *terms.values()])
-    for suffix in ("", "_en"):
-        text = "\n".join(article[field + suffix] for field in ("title", "summary", "content"))
-        if re.search(r"以渔|EyuAgency|yiyufish\.com|https?://|\]\(|<a\b", text, re.I):
-            raise ValueError("请使用中立的采购视角，不提本站品牌或添加链接")
 
 
 class ArticleRejected(RuntimeError):
@@ -106,24 +110,31 @@ def generate_article(client, topic, history, index, attempts):
     """
     seo_context = editorial_context(history, topic)
     if topic in COMMERCIAL_TOPICS:
-        article_format, link = commercial_format(topic, history)
+        article_format, default_page = commercial_format(topic, history)
         seo_context += f"""
 核心关键词「{topic}」须自然出现在中文标题、摘要和正文中。英文对应词
 「{COMMERCIAL_TOPICS[topic][0]}」须用于英文标题或摘要，英文正文自然覆盖同一搜索意图。
 seo_keywords 只填写 3 至 5 个相关中文长尾搜索词，不含上述两个核心词，由程序统一补入。
 这是行业采购需求，不代表本站提供该系统或功能。以买方视角说明如何核验能力和限制，
-不提本站品牌，不写厂商报价、接入承诺或未经证实的产品能力，不添加链接。"""
+不写厂商报价、接入承诺或未经证实的产品能力。"""
     else:
         article_format = random.choice(ARTICLE_FORMATS)
+        default_page = "product-intro"
         seo_context += f"\n标题应明确体现「{topic}」这一行业主题。"
     system_prompt = f"""
 你是“{BRAND['zh']}”的内容编辑、海外广告投放顾问和 SEO 优化师。
 {BRAND['zh']}服务出海企业，核心场景包括海外广告账户开户、充值、余额预警、多账户管理、广告素材投放、财务对账与投放风控。
-英文标题、摘要和正文中提及“{BRAND['zh']}”或“以渔”时，品牌名统一写作“{BRAND['en']}”。
 
 {seo_context}
 
 本篇文章采用这种形式：{article_format}
+
+品牌写法：
+中文正文首次提及必须完整写作「{BRAND_INTRO}」，使用全角括号。如需再次提及，仅写「{BRAND['zh']}」。
+英文正文只使用「{BRAND['en']}」。中英文正文各提及 1 至 2 次，放在对应的普通段落中。
+{brand_angle(topic)} 结合「{TOPICS[topic][1]}」展开，避免固定套话和口号。
+标题和摘要按语意决定是否提及品牌，不计入正文次数。不要把品牌名单独列出、写入小标题或代码。
+不用旧品牌名或域名，不添加链接，文末推荐由程序处理。不得虚构客户、业绩、官方合作关系或产品功能。
 
 写作要求：
 1. 中文正文控制在 900-1400 字左右，英文正文为专业翻译，不要写成 2000 字以上的长文。
@@ -181,13 +192,15 @@ seo_keywords 只填写 3 至 5 个相关中文长尾搜索词，不含上述两�
         try:
             article = _parse_article_response(response_text)
             index.validate(article)
+            validate_article_brand(article, history)
             if topic in COMMERCIAL_TOPICS:
                 prepare_commercial_article(article, topic)
-                article["content"] += "\n\n" + RELATED_LINKS[link]["zh"]
-                article["content_en"] += "\n\n" + RELATED_LINKS[link]["en"]
             else:
                 terms = re.split(r"[,，]", article["seo_keywords"])
                 article["seo_keywords"] = ",".join(dict.fromkeys([topic, *(t.strip() for t in terms if t.strip())]))
+            page = related_page(topic, article["title"], default_page)
+            article["content"] += "\n\n" + RELATED_LINKS[page]["zh"]
+            article["content_en"] += "\n\n" + RELATED_LINKS[page]["en"]
             return article
         except (ValueError, TypeError, AttributeError) as exc:
             last_error = exc

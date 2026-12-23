@@ -2,9 +2,14 @@
 
 import re
 import unicodedata
+from difflib import SequenceMatcher
 from functools import lru_cache
+from html import unescape
+
+import markdown
 
 import seo
+from brand import BRAND, BRAND_INTRO, BRAND_MENTION, ENGLISH_BRAND_NAME, LEGACY_BRAND
 
 # Match specific intents, not broad platform names shared by almost every article.
 INDUSTRY_TOPICS = {
@@ -111,9 +116,76 @@ def daily_candidates(history, performance=None):
     return [plan_topics(history, 2, performance, group) for group in TOPIC_GROUPS]
 
 
-def normalized_body(text):
+def brand_angle(topic):
+    if topic in PRODUCT_TOPICS:
+        return '从采购方视角，结合一个账户管理场景，写明产品演示时应向对方核实的细节。'
+    if topic in SOLUTION_TOPICS:
+        return '从业务痛点出发，说明试用时可请品牌方协助验证的一个异常分支和验收依据。'
+    return '在操作步骤中以品牌编辑的身份给出一项具体建议，说明适用条件和如何复核。'
+
+
+def related_page(topic, title, default):
+    subject = f'{topic} {title}'
+    if re.search(r'公司介绍|品牌介绍|关于我们', subject):
+        return 'about'
+    if re.search(r'采购|定价|报价|价格|成本分析|使用成本|订阅费|迁移成本', subject):
+        return 'pricing'
+    if re.search(r'素材|文案|视频解析|运营工具', subject):
+        return 'tools'
+    return default
+
+
+def without_recommendation(text):
     # A generated recommendation must not make a duplicate body look new.
-    return normalized(re.sub(r'\n\n\[[^\n]*\]\(/(?:en/)?(?:pricing|product-intro)\)\s*$', '', text or ''))
+    return re.sub(r'\n\n\[[^\n]*\]\(/(?:en/)?(?:pricing|product-intro|tools|about)\)\s*$', '', text or '')
+
+
+def normalized_body(text):
+    return normalized(without_recommendation(text))
+
+
+@lru_cache(maxsize=64)
+def _brand_paragraphs(text):
+    # Inspect visible paragraphs, excluding headings, code, and generated links.
+    body = without_recommendation(text)
+    if not BRAND_MENTION.search(body):
+        return ()
+    rendered = markdown.markdown(body, extensions=['extra', 'nl2br'])
+    rendered = re.sub(r'<!--.*?-->|<code\b[^>]*>.*?</code>', '', rendered, flags=re.S)
+    paragraphs = (unescape(re.sub(r'<[^>]+>', '', p)) for p in re.findall(r'<p>(.*?)</p>', rendered, re.S))
+    return tuple(p for p in paragraphs if BRAND_MENTION.search(p))
+
+
+def validate_article_brand(article, history):
+    """Validate new model output before appending either localized recommendation."""
+    if LEGACY_BRAND.search(article['seo_keywords']):
+        raise ValueError('请从关键词中移除旧品牌名和旧域名')
+    for lang, suffix in (('zh', ''), ('en', '_en')):
+        body = article['content' + suffix]
+        text = '\n'.join(article[field + suffix] for field in ('title', 'summary', 'content'))
+        if LEGACY_BRAND.search(text):
+            raise ValueError('请移除旧品牌名和旧域名')
+        if seo.DOMAIN in text.lower() or re.search(r'https?://|\]\s*[\[(]|<a\b|^\s*\[.+?\]:', text, re.I | re.M):
+            raise ValueError('请勿自行添加链接，文末链接由程序生成')
+        if lang == 'en' and BRAND_MENTION.findall(text) != ENGLISH_BRAND_NAME.findall(text):
+            raise ValueError(f'英文品牌名请统一写作 {BRAND["en"]}')
+
+        first = BRAND_INTRO if lang == 'zh' else BRAND['en']
+        mentions = BRAND_MENTION.findall(body)
+        paragraphs = _brand_paragraphs(body)
+        if (mentions not in ([first], [first, BRAND[lang]])
+                or BRAND_MENTION.findall('\n'.join(paragraphs)) != mentions):
+            raise ValueError(f'请在正文段落中首次使用「{first}」，可再提一次「{BRAND[lang]}」')
+
+        recent = [normalized(BRAND_MENTION.sub('', p)) for row in history[:12]
+                  for p in _brand_paragraphs(row['content' + suffix])]
+        for paragraph in paragraphs:
+            context = normalized(BRAND_MENTION.sub('', paragraph))
+            if not context:
+                raise ValueError('请将品牌名写进具体的业务建议中')
+            if any(SequenceMatcher(None, context, old, autojunk=False).ratio() >= .9 for old in recent):
+                raise ValueError('品牌段落与近期文章重复，请换一个具体场景和核对步骤')
+            recent.append(context)
 
 
 class ArticleIndex:
