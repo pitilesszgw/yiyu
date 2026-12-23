@@ -18,11 +18,13 @@ import os
 sys.path.append(os.path.dirname(__file__))
 from agent import generate_daily_articles
 import seo
-from brand import BRAND, english_brand
+from brand import BRAND, COMPANY, english_brand
 from douyin_parser import DouyinParseError, parse_douyin_video
 
-app.jinja_env.globals.update(brand=BRAND, site_origin=seo.ORIGIN)
+app.jinja_env.globals.update(brand=BRAND, company=COMPANY, site_domain=seo.DOMAIN, site_origin=seo.ORIGIN)
 # Only public verification tags belong in the generated HTML.
+# Keep the public proof on builds that have no GitHub Actions variables.
+app.config['BAIDU_SITE_VERIFICATION'] = 'codeva-Uan3pojQIM'
 for name in ('GOOGLE_SITE_VERIFICATION', 'BAIDU_SITE_VERIFICATION'):
     value = os.getenv(name, '').strip()
     if re.fullmatch(r'[a-zA-Z0-9_=-]{1,256}', value):
@@ -31,8 +33,11 @@ for name in ('GOOGLE_SITE_VERIFICATION', 'BAIDU_SITE_VERIFICATION'):
 
 @app.before_request
 def prepare_public_page():
-    if request.method in ('GET', 'HEAD') and request.host == 'www.yiyufish.com':
-        return redirect(seo.ORIGIN + (request.full_path if request.query_string else request.path), code=301)
+    if (request.method in ('GET', 'HEAD')
+            and request.host in ('www.' + seo.DOMAIN, 'yiyufish.com', 'www.yiyufish.com')
+            and request.endpoint not in ('static', 'google_verification', 'baidu_verification', 'api_articles')):
+        path = request.full_path if request.query_string else request.path
+        return redirect(seo.ORIGIN + path, code=301)
     g.lang = 'en' if request.path.startswith('/en/') else 'zh'
     g.prefix = '/en' if g.lang == 'en' else ''
 
@@ -143,7 +148,7 @@ def submit_lead():
         data['entry.649232157'] = ('微信号' if contact_type == 'wechat' else 'TG号') + '：' + contact
     data['entry.562954983'] = city
     data.update({'fvv': '1', 'pageHistory': '0', 'entry.1105577049_sentinel': ''})
-    uncertain = {'ok': False, 'message': '暂未确认提交结果，请勿重复提交，建议通过微信联系我们。'}
+    uncertain = {'ok': False, 'message': '暂未确认提交结果，请勿重复提交。'}
     try:
         upstream = requests.post(
             'https://docs.google.com/forms/d/e/1FAIpQLScjINC9CbqMsOR3sbCdIb-lFAT80P395F_kjyaL4M-QBjLTNw/formResponse?hl=en',

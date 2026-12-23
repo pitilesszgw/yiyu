@@ -55,15 +55,22 @@ jobs:
       - name: Check published URLs and submit to Baidu
         if: steps.publication.outputs.busy != 'true'
         env:
-          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+          # Do not reuse the old site's credentials after the domain migration.
+          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN_EYUAGENCY }}
           BAIDU_BATCH_LIMIT: ${{ vars.BAIDU_BATCH_LIMIT }}
           PREVIEW: ${{ github.event_name == 'push' || inputs.preview == true }}
         run: |
-          if [[ -z "$BAIDU_PUSH_TOKEN" ]]; then
-            echo "::error::缺少 BAIDU_PUSH_TOKEN"
-            exit 1
-          fi
-          if [[ "$PREVIEW" == true ]]; then
+          if [[ "$PREVIEW" == true || -z "$BAIDU_PUSH_TOKEN" ]]; then
+            echo "Preview only (eyuagency.com)"
+            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              # Cloudflare publishes in a separate workflow on the same push.
+              for attempt in {1..12}; do
+                if curl -fsS --max-time 8 https://eyuagency.com/sitemap.xml | grep -F '<loc>https://eyuagency.com/</loc>' >/dev/null; then
+                  break
+                fi
+                sleep 10
+              done
+            fi
             python search_tools.py baidu --history progress/accepted.tsv --preview
           else
             python search_tools.py baidu --history progress/accepted.tsv --allow-http

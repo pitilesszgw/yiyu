@@ -3,8 +3,7 @@
         'brand': brand.zh, 'home': '首页', 'product': '产品介绍', 'articles': '行业动态',
         'tools': '实用工具', 'pricing': '产品定价', 'contact': '联系我们', 'nav': '主导航',
         'about': '关于我们', 'privacy': '隐私政策', 'terms': '服务条款', 'companyNav': '公司与法律信息',
-        'operator': brand.zh ~ '由 BRAVOTREE TECHNOLOGY LIMITED（奇樹科技有限公司）运营。香港公司编号 2972992。yiyufish.com 为本公司官方网站。',
-        'copyright': '保留所有权利。',
+        'copyright': '版权所有',
         'menu': '展开菜单', 'closeMenu': '收起菜单', 'language': 'Switch to English',
         'viewPricing': '查看产品定价', 'back': '回到顶部', 'videoTitle': brand.zh ~ '系统介绍',
         'getStarted': '把所有广告账户，放进一个后台。'
@@ -13,21 +12,44 @@
         'brand': brand.en, 'home': 'Home', 'product': 'Product overview', 'articles': 'Insights',
         'tools': 'Tools', 'pricing': 'Pricing', 'contact': 'Contact us', 'nav': 'Main navigation',
         'about': 'About us', 'privacy': 'Privacy policy', 'terms': 'Terms of service', 'companyNav': 'Company and legal information',
-        'operator': brand.en ~ ' is operated by BRAVOTREE TECHNOLOGY LIMITED (奇樹科技有限公司), registered in Hong Kong under company number 2972992. Our official website is yiyufish.com.',
         'copyright': 'All rights reserved.',
         'menu': 'Open menu', 'closeMenu': 'Close menu', 'language': '切换至中文',
         'viewPricing': 'View pricing', 'back': 'Back to top', 'videoTitle': brand.en ~ ' product tour',
         'getStarted': 'Bring all your ad accounts together.'
     }
 } %}
+{% set contact_copy = {
+    'zh': {
+        'chat': '通过 Telegram 咨询', 'fallback': '改用 Telegram 咨询',
+        'unconfirmed': '暂未确认提交结果，请勿重复提交。',
+        'intro': '商务合作、技术支持、账户或隐私问题，请通过 Telegram 联系我们。',
+        'hint': '点击账号即可打开 Telegram。咨询业务时，请简要说明公司名称和需求。'
+    },
+    'en': {
+        'chat': 'Chat on Telegram', 'fallback': 'Contact us on Telegram instead',
+        'unconfirmed': 'We could not confirm your submission. Please do not submit it again.',
+        'intro': 'Contact us on Telegram for business enquiries, technical support, account help or privacy questions.',
+        'hint': 'Select the username to open Telegram. For business enquiries, include your company name and a short description of what you need.'
+    }
+} %}
 {% set language_prompt = {
     'zh': {'message': '您可以浏览中文版网站。', 'accept': '切换到中文', 'keep': '保持当前语言'},
     'en': {'message': 'You can browse this website in English.', 'accept': 'Switch to English', 'keep': 'Keep current language'}
 } %}
-{% set contact = '/contact' -%}
+{% set contact = 'https://t.me/' ~ company.telegram -%}
 {% set links = [('home', '/'), ('product', '/product-intro'), ('articles', '/articles'), ('tools', '/tools'), ('pricing', '/pricing')] -%}
 {% set wordmark = url_for('static', filename='home/brands/eyu-white.svg') -%}
 
 {% macro nav_label(key) -%}
 <span x-text="t[lang].{{ key }}">{{ shared[g.lang][key] }}</span>
+{%- endmacro %}
+
+{% macro legal_info(localized=false) -%}
+<p>&copy; 2026 <span lang="zh-CN">{{ company.name }}</span> <span{% if localized %} x-text="t[lang].copyright"{% endif %}>{{ shared[g.lang].copyright }}</span></p>
+<p><a href="{{ site_origin }}/">{{ site_domain }}</a> <span aria-hidden="true">｜</span> <a lang="zh-CN" href="{{ company.icp_url }}" target="_blank" rel="noopener noreferrer">{{ company.icp }}</a></p>
+{%- endmacro %}
+
+{% macro telegram_link(classes='telegram-contact', icon=true) -%}
+{%- from 'home/_brand_icons.html' import telegram_icon -%}
+<a href="{{ contact }}" target="_blank" rel="noopener noreferrer" class="{{ classes }}" aria-label="Telegram @{{ company.telegram }}">{% if icon %}{{ telegram_icon() }} {% endif %}@{{ company.telegram }}</a>
 {%- endmacro %}

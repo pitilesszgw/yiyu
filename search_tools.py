@@ -14,10 +14,10 @@ import requests
 
 from db import DB_PATH
 from editorial import TOPICS, daily_candidates, matching_topics
-from seo import ORIGIN, is_public
+from seo import DOMAIN, ORIGIN, is_public
 
 SITEMAP = ORIGIN + '/sitemap.xml'
-DOMAIN = 'sc-domain:yiyufish.com'
+GSC_DOMAIN = 'sc-domain:' + DOMAIN
 GOOGLE_API = 'https://www.googleapis.com/webmasters/v3/sites/'
 BAIDU_API = 'https://data.zz.baidu.com/urls'
 TIMEOUT = (5, 20)
@@ -45,7 +45,7 @@ def google_session(read_only):
 
 def google_site():
     site = os.getenv('GSC_PROPERTY') or ORIGIN + '/'
-    if site not in (DOMAIN, ORIGIN + '/'):
+    if site not in (GSC_DOMAIN, ORIGIN + '/'):
         raise ValueError('GSC_PROPERTY')
     return GOOGLE_API + quote(site, safe='')
 
@@ -88,7 +88,7 @@ def topic_metrics(session):
         'startDate': (end - timedelta(days=27)).isoformat(), 'endDate': end.isoformat(),
         'dimensions': ['query'], 'type': 'web', 'rowLimit': 25000,
         'dimensionFilterGroups': [{'filters': [
-            {'dimension': 'page', 'operator': 'includingRegex', 'expression': r'^https://yiyufish\.com/'}
+            {'dimension': 'page', 'operator': 'includingRegex', 'expression': '^' + re.escape(ORIGIN) + '/'}
         ]}],
     }
     result = check_response(session.post(google_site() + '/searchAnalytics/query',
@@ -125,7 +125,8 @@ def baidu_history(path):
     with path.open(encoding='utf-8') as f:
         for line in f:
             day, url = line.rstrip('\n').split('\t')
-            if not url.startswith(ORIGIN + '/') or url in seen:
+            # Earlier submissions remain in the same history after the domain change.
+            if not url.startswith((ORIGIN + '/', 'https://yiyufish.com/')) or url in seen:
                 raise RuntimeError('百度推送记录无效，请检查记录分支')
             seen[url] = date.fromisoformat(day)
     if not seen:
@@ -134,6 +135,8 @@ def baidu_history(path):
 
 
 def push_one(url, token, allow_http):
+    if not url.startswith(ORIGIN + '/'):
+        raise ValueError('仅允许推送当前主域名的网址')
     # HTTP is an explicit choice for this provider. Never follow redirects.
     endpoint = BAIDU_API.replace('https://', 'http://') if allow_http else BAIDU_API
     response = requests.post(endpoint + '?site=' + ORIGIN + '&token=' + quote(token, safe=''),
@@ -155,8 +158,7 @@ def submit_baidu(batch=None, *, history=None, allow_http=False, preview=False):
         limit = min(10, int(os.getenv('BAIDU_BATCH_LIMIT') or 10))
         if limit < 1:
             raise ValueError('BAIDU_BATCH_LIMIT')
-        if not preview:
-            limit -= sum(day == today for day in seen.values())
+        limit -= sum(day == today and url.startswith(ORIGIN + '/') for url, day in seen.items())
         if limit <= 0:
             print('已达到今日推送上限')
             return

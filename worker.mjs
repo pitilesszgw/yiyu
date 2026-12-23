@@ -69,11 +69,11 @@ export async function submitLead(request) {
     const html = await response.text();
     const confirmed = /<div\b[^>]*class=["'][^"']*\bvHW8K\b[^"']*["'][^>]*>\s*Your response has been recorded\./i.test(html);
     if (!response.ok || !confirmed) {
-      return json({ ok: false, message: "暂未确认提交结果，请勿重复提交，建议通过微信联系我们。" }, 502);
+      return json({ ok: false, message: "暂未确认提交结果，请勿重复提交。" }, 502);
     }
     return json({ ok: true });
   } catch {
-    return json({ ok: false, message: "暂未确认提交结果，请勿重复提交，建议通过微信联系我们。" }, controller.signal.aborted ? 504 : 502);
+    return json({ ok: false, message: "暂未确认提交结果，请勿重复提交。" }, controller.signal.aborted ? 504 : 502);
   } finally {
     clearTimeout(timer);
   }
@@ -94,8 +94,10 @@ export default {
       url.pathname = verification.slice(0, -".html".length);
       return env.ASSETS.fetch(new Request(url, request));
     }
-    if (url.hostname === "www.yiyufish.com" && ["GET", "HEAD"].includes(request.method)) {
-      return Response.redirect("https://yiyufish.com" + url.pathname + url.search, 301);
+    if (["www.eyuagency.com", "yiyufish.com", "www.yiyufish.com"].includes(url.hostname)
+        && ["GET", "HEAD"].includes(request.method)
+        && !url.pathname.startsWith("/static/") && !url.pathname.startsWith("/api/")) {
+      return Response.redirect("https://eyuagency.com" + url.pathname + url.search, 301);
     }
     return env.ASSETS.fetch(request);
   },

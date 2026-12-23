@@ -6,7 +6,8 @@ from xml.etree import ElementTree as ET
 
 from flask import url_for
 
-ORIGIN = 'https://yiyufish.com'
+DOMAIN = 'eyuagency.com'
+ORIGIN = 'https://' + DOMAIN
 BILINGUAL = ('index', 'product_intro', 'articles', 'tools', 'pricing')
 CHINESE_ONLY = ('tools_copywriting', 'tools_douyin_video', 'about', 'contact', 'privacy', 'terms')
 

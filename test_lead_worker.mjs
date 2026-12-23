@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import worker, { submitLead } from "./worker.mjs";
 
+// Resolve the lazy fetch accessor on Node 20 before the test runner mocks it.
+void globalThis.fetch;
+
 const valid = {
   "entry.659206793": "测试联系人",
   "entry.649232157": "13800000000",
@@ -14,9 +17,9 @@ const valid = {
 const confirmation = '<div class="vHW8K">Your response has been recorded.</div>';
 
 function request(data = valid, headers = {}) {
-  return new Request("https://www.yiyufish.com/api/lead", {
+  return new Request("https://www.eyuagency.com/api/lead", {
     method: "POST",
-    headers: { Origin: "https://www.yiyufish.com", ...headers },
+    headers: { Origin: "https://www.eyuagency.com", ...headers },
     body: new URLSearchParams(data),
   });
 }
@@ -159,7 +162,7 @@ test("invalid/oversized fields and missing consent never reach Google", async (t
 test("cross-origin and unsupported requests are rejected", async (t) => {
   const mock = t.mock.method(globalThis, "fetch", async () => { throw new Error("must not send"); });
   assert.equal((await submitLead(request(valid, { Origin: "https://other.example" }))).status, 403);
-  assert.equal((await submitLead(new Request("https://www.yiyufish.com/api/lead"))).status, 405);
+  assert.equal((await submitLead(new Request("https://www.eyuagency.com/api/lead"))).status, 405);
   assert.equal((await submitLead(request(valid, { "Content-Type": "application/json" }))).status, 415);
   assert.equal(mock.mock.callCount(), 0);
 });
@@ -171,7 +174,7 @@ for (const file of ["google874ee59ae72b9946.html", "baidu_verify_codeva-MS7CFWsB
     for (const path of ["/" + file, "/static/" + file]) {
       assert.ok(config.assets.run_worker_first.includes(path));
       for (const method of ["GET", "HEAD"]) {
-        const request = new Request("https://yiyufish.com" + path, { method });
+        const request = new Request("https://eyuagency.com" + path, { method });
         const response = await worker.fetch(request, {
           ASSETS: { fetch: async (asset) => {
             assert.equal(new URL(asset.url).pathname, "/" + file.slice(0, -".html".length));
@@ -187,18 +190,26 @@ for (const file of ["google874ee59ae72b9946.html", "baidu_verify_codeva-MS7CFWsB
   });
 }
 
-test("www pages redirect to the canonical host with their path and query intact", async () => {
+test("both legacy hosts and www redirect directly to eyuagency.com with the original path and query", async () => {
+  const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
   for (const method of ["GET", "HEAD"]) {
-    const path = "/en/article/42?utm_source=demo";
-    const response = await worker.fetch(new Request("https://www.yiyufish.com" + path, { method }), {});
-    assert.equal(response.status, 301);
-    assert.equal(response.headers.get("location"), "https://yiyufish.com" + path);
+    for (const domain of ["www.eyuagency.com", "yiyufish.com", "www.yiyufish.com"]) {
+      for (const path of ["/", "/articles", "/article/693", "/en/article/42?utm_source=demo", "/yiyu", "/sitemap.xml", "/robots.txt"]) {
+        const req = new Request("https://" + domain + path, { method });
+        const route = new URL(req.url).pathname;
+        assert.ok(config.assets.run_worker_first.some(rule =>
+          rule.endsWith("*") ? route.startsWith(rule.slice(0, -1)) : route === rule));
+        const response = await worker.fetch(req, {});
+        assert.equal(response.status, 301);
+        assert.equal(response.headers.get("location"), "https://eyuagency.com" + path);
+      }
+    }
   }
 });
 
 test("the existing website continues through the assets binding", async () => {
   for (const path of ["/", "/yiyu", "/articles", "/static/images/wechat-contact-qr.png"]) {
-    const req = new Request("https://yiyufish.com" + path);
+    const req = new Request("https://eyuagency.com" + path);
     const response = await worker.fetch(req, {
       ASSETS: { fetch: async (received) => {
         assert.equal(received, req);
