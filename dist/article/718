@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" x-data="siteState()" :lang="lang === 'zh' ? 'zh-CN' : 'en'">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+    
+
+<title x-text="t[lang].title">出海广告代理商管理系统功能解析：用一张账户包交接单串起开户、交付、对账与权限 - 以渔数媒</title>
+<meta name="description" content="客户从开户交付转入日常运营时，账户、余额、对账周期和权限常散在不同表中。本文以“账户包交接单”为关键动作，拆解出海广告代理商管理系统的输入字段、四段勾稽结果与异常分支，并列出演示时要核实的字段与留痕。" :content="t[lang].description">
+
+
+
+
+
+
+
+<link rel="canonical" href="https://eyuagency.com/article/718">
+
+<link rel="alternate" hreflang="zh-CN" href="https://eyuagency.com/article/718">
+<link rel="alternate" hreflang="en" href="https://eyuagency.com/en/article/718">
+<link rel="alternate" hreflang="x-default" href="https://eyuagency.com/article/718">
+
+
+
+
+
+
+
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "item": "https://eyuagency.com/", "name": "\u9996\u9875", "position": 1}, {"@type": "ListItem", "item": "https://eyuagency.com/articles", "name": "\u884c\u4e1a\u52a8\u6001", "position": 2}, {"@type": "ListItem", "item": "https://eyuagency.com/article/718", "name": "\u51fa\u6d77\u5e7f\u544a\u4ee3\u7406\u5546\u7ba1\u7406\u7cfb\u7edf\u529f\u80fd\u89e3\u6790\uff1a\u7528\u4e00\u5f20\u8d26\u6237\u5305\u4ea4\u63a5\u5355\u4e32\u8d77\u5f00\u6237\u3001\u4ea4\u4ed8\u3001\u5bf9\u8d26\u4e0e\u6743\u9650", "position": 3}]}</script>
+
+
+
+
+
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "datePublished": "2027-01-01", "description": "\u5ba2\u6237\u4ece\u5f00\u6237\u4ea4\u4ed8\u8f6c\u5165\u65e5\u5e38\u8fd0\u8425\u65f6\uff0c\u8d26\u6237\u3001\u4f59\u989d\u3001\u5bf9\u8d26\u5468\u671f\u548c\u6743\u9650\u5e38\u6563\u5728\u4e0d\u540c\u8868\u4e2d\u3002\u672c\u6587\u4ee5\u201c\u8d26\u6237\u5305\u4ea4\u63a5\u5355\u201d\u4e3a\u5173\u952e\u52a8\u4f5c\uff0c\u62c6\u89e3\u51fa\u6d77\u5e7f\u544a\u4ee3\u7406\u5546\u7ba1\u7406\u7cfb\u7edf\u7684\u8f93\u5165\u5b57\u6bb5\u3001\u56db\u6bb5\u52fe\u7a3d\u7ed3\u679c\u4e0e\u5f02\u5e38\u5206\u652f\uff0c\u5e76\u5217\u51fa\u6f14\u793a\u65f6\u8981\u6838\u5b9e\u7684\u5b57\u6bb5\u4e0e\u7559\u75d5\u3002", "headline": "\u51fa\u6d77\u5e7f\u544a\u4ee3\u7406\u5546\u7ba1\u7406\u7cfb\u7edf\u529f\u80fd\u89e3\u6790\uff1a\u7528\u4e00\u5f20\u8d26\u6237\u5305\u4ea4\u63a5\u5355\u4e32\u8d77\u5f00\u6237\u3001\u4ea4\u4ed8\u3001\u5bf9\u8d26\u4e0e\u6743\u9650", "inLanguage": "zh-CN", "mainEntityOfPage": "https://eyuagency.com/article/718", "publisher": {"@type": "Organization", "name": "\u676d\u5dde\u7ea2\u516b\u7f51\u7edc\u79d1\u6280\u6709\u9650\u516c\u53f8", "url": "https://eyuagency.com"}}</script>
+
+
+<meta name="theme-color" content="#020816">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="以渔数媒">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64 256x256" href="/static/favicon.ico?v=2">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/eyu.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+
+
+<link rel="stylesheet" href="/static/home/site.css">
+
+<link rel="stylesheet" href="/static/home/sections.css">
+
+<link rel="stylesheet" href="/static/home/articles.css">
+
+<script id="translations" type="application/json">{"en": {"about": "About us", "articles": "Insights", "back": "Back to top", "brand": "EyuAgency", "closeMenu": "Close menu", "companyNav": "Company and legal information", "contact": "Contact us", "copyright": "All rights reserved.", "description": "When a client moves from onboarding and delivery into daily operations, accounts, balances, reconciliation cycles and permissions are often scattered across separate tables....", "getStarted": "Bring all your ad accounts together.", "home": "Home", "language": "\u5207\u6362\u81f3\u4e2d\u6587", "menu": "Open menu", "nav": "Main navigation", "page": {"categories": {"all": "All", "guide": "Ad Guide", "insight": "Insights", "news": "Official News", "other": "News", "update": "Updates"}, "copied": "Copied", "copyFailed": "Copy the link from the address bar", "empty": "No articles yet", "filter": "Article categories", "highlight": "Deep Insights", "link": "Copy link", "more": "Read more", "reads": "Reads", "returnList": "Back to Insights", "share": "Share this article", "subtitle": "Get the latest global ad account policies, traffic monetization strategies, and EyuAgency platform updates.", "title": "Industry News \u0026 "}, "pricing": "Pricing", "privacy": "Privacy policy", "product": "Product overview", "terms": "Terms of service", "title": "Feature Analysis: How global ad agency management software Connects Account Opening, Delivery, Reconciliation and Permissions Through One Account Packet - EyuAgency", "tools": "Tools", "videoTitle": "EyuAgency product tour", "viewPricing": "View pricing"}, "zh": {"about": "\u5173\u4e8e\u6211\u4eec", "articles": "\u884c\u4e1a\u52a8\u6001", "back": "\u56de\u5230\u9876\u90e8", "brand": "\u4ee5\u6e14\u6570\u5a92", "closeMenu": "\u6536\u8d77\u83dc\u5355", "companyNav": "\u516c\u53f8\u4e0e\u6cd5\u5f8b\u4fe1\u606f", "contact": "\u8054\u7cfb\u6211\u4eec", "copyright": "\u7248\u6743\u6240\u6709", "description": "\u5ba2\u6237\u4ece\u5f00\u6237\u4ea4\u4ed8\u8f6c\u5165\u65e5\u5e38\u8fd0\u8425\u65f6\uff0c\u8d26\u6237\u3001\u4f59\u989d\u3001\u5bf9\u8d26\u5468\u671f\u548c\u6743\u9650\u5e38\u6563\u5728\u4e0d\u540c\u8868\u4e2d\u3002\u672c\u6587\u4ee5\u201c\u8d26\u6237\u5305\u4ea4\u63a5\u5355\u201d\u4e3a\u5173\u952e\u52a8\u4f5c\uff0c\u62c6\u89e3\u51fa\u6d77\u5e7f\u544a\u4ee3\u7406\u5546\u7ba1\u7406\u7cfb\u7edf\u7684\u8f93\u5165\u5b57\u6bb5\u3001\u56db\u6bb5\u52fe\u7a3d\u7ed3\u679c\u4e0e\u5f02\u5e38\u5206\u652f\uff0c\u5e76\u5217\u51fa\u6f14\u793a\u65f6\u8981\u6838\u5b9e\u7684\u5b57\u6bb5\u4e0e\u7559\u75d5\u3002", "getStarted": "\u628a\u6240\u6709\u5e7f\u544a\u8d26\u6237\uff0c\u653e\u8fdb\u4e00\u4e2a\u540e\u53f0\u3002", "home": "\u9996\u9875", "language": "Switch to English", "menu": "\u5c55\u5f00\u83dc\u5355", "nav": "\u4e3b\u5bfc\u822a", "page": {"categories": {"all": "\u5168\u90e8", "guide": "\u6295\u653e\u6307\u5357", "insight": "\u884c\u4e1a\u6d1e\u5bdf", "news": "\u5b98\u65b9\u516c\u544a", "other": "\u8d44\u8baf", "update": "\u4ea7\u54c1\u66f4\u65b0"}, "copied": "\u5df2\u590d\u5236", "copyFailed": "\u8bf7\u590d\u5236\u5730\u5740\u680f\u4e2d\u7684\u94fe\u63a5", "empty": "\u6682\u65e0\u6587\u7ae0", "filter": "\u6587\u7ae0\u5206\u7c7b", "highlight": "\u6df1\u5ea6\u6d1e\u5bdf", "link": "\u590d\u5236\u94fe\u63a5", "more": "\u9605\u8bfb\u5168\u6587", "reads": "\u9605\u8bfb", "returnList": "\u8fd4\u56de\u52a8\u6001\u5217\u8868", "share": "\u5206\u4eab\u8fd9\u7bc7\u6587\u7ae0", "subtitle": "\u83b7\u53d6\u6700\u65b0\u7684\u5168\u7403\u5e7f\u544a\u5f00\u6237\u653f\u7b56\u3001\u6d41\u91cf\u53d8\u73b0\u73a9\u6cd5\u4ee5\u53ca\u4ee5\u6e14\u5e73\u53f0\u7684\u6700\u65b0\u529f\u80fd\u53d1\u5e03\u3002", "title": "\u884c\u4e1a\u524d\u6cbf\u8d44\u8baf\u4e0e"}, "pricing": "\u4ea7\u54c1\u5b9a\u4ef7", "privacy": "\u9690\u79c1\u653f\u7b56", "product": "\u4ea7\u54c1\u4ecb\u7ecd", "terms": "\u670d\u52a1\u6761\u6b3e", "title": "\u51fa\u6d77\u5e7f\u544a\u4ee3\u7406\u5546\u7ba1\u7406\u7cfb\u7edf\u529f\u80fd\u89e3\u6790\uff1a\u7528\u4e00\u5f20\u8d26\u6237\u5305\u4ea4\u63a5\u5355\u4e32\u8d77\u5f00\u6237\u3001\u4ea4\u4ed8\u3001\u5bf9\u8d26\u4e0e\u6743\u9650 - \u4ee5\u6e14\u6570\u5a92", "tools": "\u5b9e\u7528\u5de5\u5177", "videoTitle": "\u4ee5\u6e14\u6570\u5a92\u7cfb\u7edf\u4ecb\u7ecd", "viewPricing": "\u67e5\u770b\u4ea7\u54c1\u5b9a\u4ef7"}}</script>
+
+<script src="/static/home/site.js"></script>
+
+<script defer src="/static/home/article-views.js"></script>
+
+<script defer src="/static/vendor/alpine.min.js"></script>
+
+</head>
+<body id="home" data-localized-content class="section-page">
+    <header class="masthead" :class="{'open': menu}" @click.outside="menu = false"
+        @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) menu = false"
+        @keydown.escape.window="if (menu) { menu = false; $refs.menuButton.focus() }">
+    <div class="bar">
+        <a href="/" data-localized class="wordmark"><img src="/static/home/brands/eyu-white.svg" width="156" height="40" alt="以渔数媒" :alt="t[lang].brand"></a>
+        <nav id="main-nav" x-ref="nav" :aria-label="t[lang].nav" @click="menu = false">
+            
+            <a href="/" data-localized><span x-text="t[lang].home">首页</span></a>
+            
+            <a href="/product-intro" data-localized><span x-text="t[lang].product">产品介绍</span></a>
+            
+            <a href="/articles" data-localized aria-current="page"><span x-text="t[lang].articles">行业动态</span></a>
+            
+            <a href="/tools" data-localized><span x-text="t[lang].tools">实用工具</span></a>
+            
+            <a href="/pricing" data-localized><span x-text="t[lang].pricing">产品定价</span></a>
+            
+            <a class="mobile-contact" href="https://t.me/yiyiyiads" target="_blank" rel="noopener noreferrer"><span x-text="t[lang].contact">联系我们</span></a>
+        </nav>
+        <div class="controls">
+            <button type="button" class="language" :aria-label="t[lang].language" @click="toggleLang()" x-text="lang === 'zh' ? 'EN' : '中文'">EN</button>
+            <a href="https://t.me/yiyiyiads" target="_blank" rel="noopener noreferrer" class="contact"><span x-text="t[lang].contact">联系我们</span></a>
+            <button type="button" class="hamburger" x-ref="menuButton" aria-controls="main-nav"
+                    :aria-label="menu ? t[lang].closeMenu : t[lang].menu" :aria-expanded="menu" @click="menu = !menu; if (menu) $nextTick(() => $refs.nav.querySelector('a').focus())"></button>
+        </div>
+    </div>
+</header>
+<aside class="language-suggestion" x-cloak x-show="showLanguageSuggestion" aria-live="polite"
+       lang="en">
+    <span>You can browse this website in English.</span>
+    <button type="button" class="suggestion-accept" @click="toggleLang()">Switch to English</button>
+    <button type="button" class="suggestion-keep" lang="zh-CN"
+            @click="rememberLanguage(lang)">保持当前语言</button>
+</aside>
+    <main>
+        
+        
+<article class="section-wrap article-detail">
+    <a href="/articles" data-localized class="article-back"><span aria-hidden="true">←</span> <span x-text="t[lang].page.returnList">返回动态列表</span></a>
+    <header>
+        <span x-text="t[lang].page.categories.guide">投放指南</span>
+        <h1>出海广告代理商管理系统功能解析：用一张账户包交接单串起开户、交付、对账与权限</h1>
+        <div class="article-meta">
+    <time>2027-01-01</time>
+    <span>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span id="article-view-count" data-article-id="718" data-base-views="0">0</span>
+        <span x-text="t[lang].page.reads">阅读</span>
+    </span>
+</div>
+    </header>
+    
+<div class="article-image">
+    
+    <img src="https://picsum.photos/seed/yiyu55575425/800/500" width="800" height="500" alt="" loading="lazy" decoding="async"
+         onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+    <div hidden><svg class="art art-accounts" viewBox="0 0 620 300" aria-hidden="true" focusable="false">
+    <use href="/static/home/section-art.svg#accounts"/>
+</svg></div>
+    
+</div>
+    
+    <div class="prose"><h2>关键动作：冻结一张账户包交接单</h2>
+<p>示例场景：代理商把示例客户A从交付组移交给运营组和财务，涉及3个平台共12个广告账户（示例数据）。旧做法是交接邮件附几张表，账户、充值批次、对账周期和权限分散在不同表里。更稳的动作，是在出海广告代理商管理系统里生成并冻结“账户包交接单”：以客户主体和交接批次为主记录，每账户一行，串起开户、交付、对账、权限四段。冻结只锁定本次清单版本，后续加备注或发起新版本。</p>
+<h3>输入：四段字段缺一不可</h3>
+<ul>
+<li>开户段：客户主体、合同主体、平台、账户ID、MCC/BM/子账户层级、币种、时区、开户申请单号、账户状态。</li>
+<li>交付段：投放负责人、素材库与像素/转化事件权限、预算起始日、充值批次号、可用余额、冻结金额。</li>
+<li>对账段：对账周期、结算币种、汇率口径、未结充值单/发票、差异金额、确认人。</li>
+<li>权限段：现有角色、可访问账户、待撤销旧账号、新账号、审批人、生效与撤销时间。</li>
+</ul>
+<p>另加交接单版本号、冻结时间、交接双方、截止时间和附件来源；关键来源单号应必填。</p>
+<h2>结果怎么判定：四段勾稽后才算完成</h2>
+<p>结果不应是四个独立勾选框，而是每账户给出“一致/待补/阻断”状态。关键勾稽有三组：</p>
+<ol>
+<li>账户关系：开户账户ID与交付账户及平台层级一致，出现无主账户或孤立子账户即待补。</li>
+<li>资金与对账：充值批次对应未结项，余额按“期初+充值-消耗±调整”核对（示例公式）；消耗跨期、退款未入账或手续费口径不一致时生成差异单，不能只靠备注平账。</li>
+<li>权限：新角色生效与旧权限撤销同批次核验，共管账户或客户自有账号需客户确认。全部“一致”才可结项；待补项有责任人和截止时间；阻断未关闭前不标记完成。可先做只读交接，但要在单上写明未结事项。</li>
+</ol>
+<h2>异常分支：先挂起，再闭环</h2>
+<ul>
+<li>账户ID缺失或层级不全：挂起开户段，不开启新投放权限，补开户或关联单号再核。</li>
+<li>充值批次与消耗周期错位：示例中一笔6月充值跨到7月消耗，余额与发票不一致。转差异单，由原交付人、财务、运营三方确认并留证据。</li>
+<li>旧账号无法撤销或多人共用：标为权限阻断，列待撤销账号、申请时间和客户确认记录；若平台侧只能人工处理，记录“待平台处理”，不要假定系统会自动撤销。</li>
+<li>素材、像素或转化事件未移交：不阻断账户查看，但阻断交付段，避免能看账户却无法投放。</li>
+</ul>
+<p>每关闭一个异常生成新版本交接单，旧版本保留。</p>
+<h2>演示核验：用一组测试账户走完整链路</h2>
+<p>以渔数媒（EyuAgency）建议买方演示时不要只看列表页，给对方一组示例数据：12个账户，2个层级待补，1笔充值跨期差异，1个旧账号待撤销。要求现场走完“创建交接单—冻结版本—标记异常—补证—关闭异常—结项”的路径。需核实：</p>
+<ul>
+<li>必填字段能否按客户类型配置，缺失时是否阻断？</li>
+<li>交接单能否版本冻结、修改留痕，并导出每账户四段状态？</li>
+<li>对账差异能否关联充值批次、发票和消耗周期，导出差异清单？</li>
+<li>权限交接是否有审批和旧权限撤销记录？平台侧不支持的撤销如何标记？</li>
+<li>重复账户、重复充值单批量导入时如何提示和去重？</li>
+</ul>
+<p>还要问清限制：多平台权限模型不同，外币折算和共管账户撤销可能需平台或客户侧操作；管理工具通常做记录、校验、提醒和留痕，不能替代平台后台。若厂商愿用同一组数据演示异常闭环，比展示一张总表更有判断价值。</p>
+<p><a href="/product-intro">查看以渔数媒的多平台账户管理演示</a></p></div>
+    <div class="article-share" x-data="{status: 'link'}">
+        <span x-text="t[lang].page.share">分享这篇文章</span>
+        <a :href="'https://twitter.com/intent/tweet?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">X</a>
+        <a :href="'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(location.href)" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <button type="button" aria-live="polite" x-text="t[lang].page[status]"
+                @click="status = await copyArticleLink()"
+                @blur="status = 'link'">复制链接</button>
+    </div>
+</article>
+
+    </main>
+    <footer class="wrap">
+    <a href="/" data-localized class="wordmark"><img src="/static/home/brands/eyu-white.svg" width="156" height="40" alt="以渔数媒" :alt="t[lang].brand"></a>
+    <a href="/product-intro" data-localized><span x-text="t[lang].product">产品介绍</span></a><a href="/articles" data-localized><span x-text="t[lang].articles">行业动态</span></a><a href="/tools" data-localized><span x-text="t[lang].tools">实用工具</span></a><a href="/pricing" data-localized><span x-text="t[lang].pricing">产品定价</span></a>
+    <a href="#home" class="back" :aria-label="t[lang].back">↑</a>
+    <div class="company-info">
+        <nav :aria-label="t[lang].companyNav">
+            <a href="/about"><span x-text="t[lang].about">关于我们</span></a>
+            <a href="/privacy"><span x-text="t[lang].privacy">隐私政策</span></a>
+            <a href="/terms"><span x-text="t[lang].terms">服务条款</span></a>
+            <a href="https://t.me/yiyiyiads" target="_blank" rel="noopener noreferrer" class="telegram-contact" aria-label="Telegram @yiyiyiads"><svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="16" fill="#239de0"/>
+                <path d="M5.8 15.6 24 8.4c1.1-.4 1.6 0 1.4 1.4l-3 14.1c-.2.9-.8 1.2-1.7.6l-6.3-4.7c-.6-.4-.5-.9-.1-1.3l7.1-6.4c.5-.5.2-.7-.3-.4l-9.7 6.1c-.5.3-1 .4-1.6.2l-4-1.3c-.9-.3-.8-.8 0-1.1Z" fill="#fff"/>
+            </svg> @yiyiyiads</a>
+        </nav>
+        <p>&copy; 2026 <span lang="zh-CN">杭州红八网络科技有限公司</span> <span x-text="t[lang].copyright">版权所有</span></p>
+        <p><a href="https://eyuagency.com/">eyuagency.com</a> <span aria-hidden="true">｜</span> <a lang="zh-CN" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026072808号-1</a></p>
+    </div>
+</footer>
+    
+</body>
+</html>
